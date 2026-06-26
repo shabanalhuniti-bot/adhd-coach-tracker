@@ -400,7 +400,7 @@ select:focus,input:focus{outline:none;border-color:var(--accent);}
 
 <script>
 const API='https://script.google.com/macros/s/AKfycbzr966MiUHn7rxQPor1wPCYSh3aY-VvfCTEnM8zW4r4vtq64q5E_WJ20HFpYnFmFvyF/exec';
-const MEMBERS=['Reem','Amani','Eman','Lina','Rayah','Sarah Ayouni','Maymouna','Shaban','Sarah Abbas','Aya Haj','Mirna Kassis'];
+const MEMBERS=['Reem','Amani','Eman','Lina','Rayah','Sarah Ayouni','Maymouna','Shaban','Sarah Abbas','Mirna Kassis'];
 const SLOTS=['3:00–4:00 PM','4:00–5:00 PM','5:00–6:00 PM','6:00–7:00 PM','7:00–8:00 PM','8:00–9:00 PM'];
 const COLORS=[['#EBF0FD','#2D5BE3'],['#E6F5EE','#1A7F4B'],['#FEF3E2','#92530A'],['#FEE2E2','#B91C1C'],['#F3E8FF','#7C3AED'],['#E0F2FE','#0369A1'],['#FFF7ED','#C2410C'],['#F0FDF4','#166534'],['#FDF2F8','#9D174D'],['#ECFDF5','#065F46'],['#FFF1F2','#BE123C']];
 const LEVELS=[
@@ -443,11 +443,17 @@ function setSyncStatus(ok,text){document.getElementById('sync-dot').style.backgr
 function showSaving(v){document.getElementById('saving-overlay').style.display=v?'flex':'none';}
 function showMsg(id,type,text){const el=document.getElementById(id);el.className='msg msg-'+type;el.textContent=text;el.style.display='block';if(type!=='info')setTimeout(()=>{el.style.display='none';},3000);}
 
-// API CALL — all go through here, no-cors
+// API CALL — for writes (no-cors, can't read response)
 async function apiCall(params){
   const url=API+'?'+params;
   try{await fetch(url,{mode:'no-cors'});}catch(e){}
   await new Promise(r=>setTimeout(r,2000));
+}
+
+// API CALL WITH RESPONSE — for reads/checks where we need the result
+async function apiCallWithResponse(params){
+  const url=API+'?'+params;
+  try{const res=await fetch(url);return await res.json();}catch(e){return null;}
 }
 
 // LOAD DATA
@@ -1053,8 +1059,9 @@ async function submitPractice(){
   btn.disabled=true;btn.textContent='Saving...';
   showMsg('p-msg','info','Saving to sheet...');
   const row=[date,slot,coach,client,obs,sessionNum,transcript,'Booked','',new Date().toISOString()];
-  await apiCall('action=add&sheet=practice&row='+encodeURIComponent(JSON.stringify(row)));
+  const result=await apiCallWithResponse('action=add&sheet=practice&row='+encodeURIComponent(JSON.stringify(row)));
   await loadAll();
+  if(result&&result.status==='duplicate'){showMsg('p-msg','err','This session already exists (same date, slot and coach).');btn.disabled=false;btn.textContent='Book session';return;}
   showMsg('p-msg','ok','Session booked! ✓');
   document.getElementById('pf-client').value='';
   initObs('pf', []);
@@ -1078,8 +1085,9 @@ async function submitCoaching(){
   btn.disabled=true;btn.textContent='Saving...';
   showMsg('c-msg','info','Saving to sheet...');
   const row=[date,slot,currentMember,clientName,clientPhone,clientEmail,observer,'Booked',new Date().toISOString()];
-  await apiCall('action=add&sheet=coaching&row='+encodeURIComponent(JSON.stringify(row)));
+  const result=await apiCallWithResponse('action=add&sheet=coaching&row='+encodeURIComponent(JSON.stringify(row)));
   await loadAll();
+  if(result&&result.status==='duplicate'){showMsg('c-msg','err','This session already exists (same date, slot and coach).');btn.disabled=false;btn.textContent='Book session';return;}
   showMsg('c-msg','ok','Session booked! ✓');
   document.getElementById('cf-client-name').value='';
   document.getElementById('cf-client-phone').value='';
