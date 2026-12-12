@@ -1477,6 +1477,8 @@ startApp();
       <span style="font-size:13px;color:var(--text2)">Selected:</span>
       <input id="adm-bulk-cohort" placeholder="Cohort" class="adm-in" style="width:140px" list="adm-cohorts">
       <button onclick="adminBulkCohort()" class="switch-btn">Set cohort for selected</button>
+      <button onclick="adminBulkDone('Yes')" class="switch-btn">Mark practice done</button>
+      <button onclick="adminBulkDone('')" class="switch-btn">Mark still practising</button>
     </div>
     <div id="adm-list"></div>
   </div>
@@ -1505,7 +1507,7 @@ function renderAdmin(){
   document.getElementById('adm-list').innerHTML=`<div style="font-size:12px;color:var(--text3);margin-bottom:4px">${ADM.length} people</div>`+sorted.map(m=>`
     <div class="adm-row">
       <input type="checkbox" class="adm-chk" value="${m.row}">
-      <div class="who"><div><b>${esc(m.name)}</b> ${m.role==='DHS'?'<span class="adm-tag">Reviewer</span>':''}</div>
+      <div class="who"><div><b>${esc(m.name)}</b> ${m.role==='DHS'?'<span class="adm-tag">Reviewer</span>':(m.practiceDone?'<span class="adm-tag" style="background:#E6F5EE;color:#1A7F4B">Practice done</span>':'<span class="adm-tag" style="background:#FEF3E2;color:#92530A">Practising</span>')}</div>
       <div style="font-size:12px;color:var(--text2)">${esc(m.email)||'<span style="color:#B91C1C">no email: cannot sign in</span>'}</div></div>
       <span class="adm-tag" style="background:#F3F4F6;color:#374151">${esc(m.cohort)||'No cohort'}</span>
       <button class="switch-btn" onclick="adminEdit(${m.row})">Edit</button>
@@ -1539,6 +1541,13 @@ async function adminRemove(row){
   if(!r||r.status!=='ok'){admMsg((r&&r.message)||'Could not remove.',true);return;}
   admMsg((m?m.name:'Coach')+' removed. Their past sessions stay in the history.');await adminLoad();loadAll();
 }
+async function adminBulkDone(val){
+  const rows=[...document.querySelectorAll('.adm-chk:checked')].map(c=>c.value);
+  if(!rows.length){admMsg('Tick the coaches first.',true);return;}
+  const r=await admCall('action=setpracticedone&value='+val+'&rows='+encodeURIComponent(JSON.stringify(rows)));
+  if(!r||r.status!=='ok'){admMsg('Could not update.',true);return;}
+  admMsg(rows.length+(val?' marked as practice done.':' marked as still practising.'));await adminLoad();
+}
 async function adminBulkCohort(){
   const rows=[...document.querySelectorAll('.adm-chk:checked')].map(c=>c.value);
   const cohort=document.getElementById('adm-bulk-cohort').value.trim();
@@ -1559,7 +1568,7 @@ function rebuildMemberDropdowns(){
       <div style="font-size:18px;font-weight:700">My availability</div>
       <button class="switch-btn" onclick="closeAvail()">Close</button>
     </div>
-    <div style="font-size:13px;color:var(--text2);margin-bottom:12px">Tick every time you can practise each week. Every Thursday evening the tracker plans next week’s sessions from this and emails you. The more you tick, the faster you finish.</div>
+    <div id="avail-intro" style="font-size:13px;color:var(--text2);margin-bottom:12px">Tick every time you can practise each week. Every Thursday evening the tracker plans next week’s sessions from this and emails you. The more you tick, the faster you finish.</div>
     <div id="avail-grid"></div>
     <button onclick="saveAvail()" id="avail-save" style="margin-top:14px;width:100%;padding:12px;border:none;border-radius:10px;background:var(--accent);color:#fff;font-size:15px;font-weight:600;cursor:pointer">Save</button>
     <div id="avail-msg" style="font-size:13px;text-align:center;margin-top:8px;min-height:18px"></div>
@@ -1575,6 +1584,9 @@ function avMsg(t,err){const el=document.getElementById('avail-msg');el.textConte
 async function openAvail(){
   document.getElementById('avail-panel').style.display='block';avMsg('Loading...');
   const r=await admCall('action=getavailability');const av=(r&&r.availability)||{};
+  document.getElementById('avail-intro').textContent=(r&&r.practiceDone)
+    ?'You’ve finished your practice sessions. Tick times only if you’d like to help new coaches as client or observer. Leave it empty and you won’t be scheduled.'
+    :'Tick every time you can practise each week. Every Thursday evening the tracker plans next week’s sessions from this and emails you. The more you tick, the faster you finish.';
   document.getElementById('avail-grid').innerHTML='<table class="av-t"><tr><th></th>'+AV_SLOTS.map(x=>`<th>${x.replace(':00','').replace(':00','')}</th>`).join('')+'</tr>'+
     AV_DAYS.map(([k,l])=>`<tr><td>${l}</td>`+AV_SLOTS.map(sl=>`<td><input type="checkbox" class="av-c" data-d="${k}" data-s="${sl}" ${(av[k]||[]).includes(sl)?'checked':''}></td>`).join('')+'</tr>').join('')+'</table>';
   avMsg(r?'':'Could not load. Try again.',!r);
@@ -1592,7 +1604,7 @@ function schedHtml(p){
   const line=(label,arr)=>arr&&arr.length?`<div style="margin-top:6px"><b>${label}:</b> ${arr.map(esc).join(', ')}</div>`:'';
   return `<div><b>${p.sessions.length} sessions</b>, ${p.weekStart} to ${p.weekEnd}</div>`+
     (rows?`<table class="av-t" style="margin-top:6px"><tr><th>Day</th><th>Time</th><th>Coach</th><th>Client</th><th>Observer</th></tr>${rows}</table>`:'')+
-    line('Not placed this week',p.notPlaced)+line('No availability yet',p.noAvailability)+line('Finished all 9',p.finished);
+    (p.noTrainees?'<div style="margin-top:6px">No coaches are in practice right now, so nothing to plan.</div>':'')+line('Helpers (finished coaches)',p.helpersUsed)+line('Not placed this week',p.notPlaced)+line('Still need to tick availability',p.noAvailability);
 }
 async function schedPreview(){
   const out=document.getElementById('sched-out');out.textContent='Planning...';
