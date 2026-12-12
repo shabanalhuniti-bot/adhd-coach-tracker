@@ -1,0 +1,1444 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>ADHD Coach Journey</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet"/>
+<style>
+:root {
+  --bg:#F7F6F2;--surface:#FFFFFF;--surface2:#F0EFE9;
+  --border:rgba(0,0,0,0.07);--border2:rgba(0,0,0,0.13);
+  --text:#1A1915;--text2:#6B6A63;--text3:#A8A79F;
+  --accent:#2D5BE3;--accent-bg:#EBF0FD;
+  --green:#1A7F4B;--green-bg:#E6F5EE;
+  --amber:#92530A;--amber-bg:#FEF3E2;
+  --red:#B91C1C;--red-bg:#FEE2E2;
+  --purple:#7C3AED;--purple-bg:#F3E8FF;
+  --locked:#C5C3BC;--locked-bg:#F0EFE9;
+  --radius:14px;--radius-sm:8px;--radius-xs:6px;
+  --shadow:0 2px 8px rgba(0,0,0,0.07);
+  --shadow-lg:0 8px 24px rgba(0,0,0,0.10);
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;}
+.app{max-width:480px;margin:0 auto;padding:1.5rem 1rem 4rem;}
+.select-screen{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:2rem 1rem;}
+.select-logo{font-size:24px;font-weight:700;letter-spacing:-0.03em;margin-bottom:6px;text-align:center;}
+.select-logo span{color:var(--accent);}
+.select-sub{font-size:14px;color:var(--text2);margin-bottom:2.5rem;text-align:center;}
+.member-select-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;width:100%;max-width:360px;}
+.member-select-btn{background:var(--surface);border:1.5px solid var(--border2);border-radius:var(--radius);padding:16px 12px;cursor:pointer;text-align:center;transition:all 0.15s;font-family:'DM Sans',sans-serif;}
+.member-select-btn:hover{border-color:var(--accent);background:var(--accent-bg);}
+.member-select-avatar{width:44px;height:44px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:600;margin:0 auto 8px;}
+.member-select-name{font-size:14px;font-weight:600;color:var(--text);}
+.top-bar{display:flex;align-items:center;justify-content:space-between;margin-bottom:1.25rem;}
+.top-bar-left{display:flex;align-items:center;gap:10px;}
+.top-avatar{width:38px;height:38px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:600;flex-shrink:0;}
+.top-name{font-size:16px;font-weight:600;}
+.top-stage{font-size:11px;color:var(--text2);}
+.switch-btn{font-size:12px;color:var(--text2);background:none;border:1px solid var(--border2);border-radius:20px;padding:5px 12px;cursor:pointer;font-family:'DM Sans',sans-serif;}
+.nav{display:flex;gap:2px;background:var(--surface2);border-radius:var(--radius);padding:3px;margin-bottom:1.5rem;}
+.nav-btn{flex:1;padding:8px 6px;font-size:12px;font-weight:500;cursor:pointer;border:none;background:none;color:var(--text2);border-radius:var(--radius-sm);transition:all 0.15s;text-align:center;font-family:'DM Sans',sans-serif;}
+.nav-btn.active{background:var(--surface);color:var(--text);box-shadow:var(--shadow);font-weight:600;}
+.screen{display:none;}
+.screen.active{display:block;}
+.journey-hero{background:linear-gradient(135deg,#1e3a8a 0%,#2D5BE3 100%);border-radius:var(--radius);padding:1.5rem;margin-bottom:1rem;color:white;position:relative;overflow:hidden;}
+.journey-hero::before{content:'';position:absolute;top:-30px;right:-30px;width:120px;height:120px;border-radius:50%;background:rgba(255,255,255,0.06);}
+.hero-label{font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:0.08em;opacity:0.7;margin-bottom:4px;}
+.hero-level{font-size:26px;font-weight:700;letter-spacing:-0.02em;margin-bottom:2px;}
+.hero-sub{font-size:13px;opacity:0.8;margin-bottom:1rem;}
+.hero-progress-bg{height:6px;background:rgba(255,255,255,0.2);border-radius:3px;overflow:hidden;margin-bottom:6px;}
+.hero-progress-fill{height:100%;border-radius:3px;background:white;transition:width 0.6s ease;}
+.hero-progress-label{font-size:11px;opacity:0.7;display:flex;justify-content:space-between;}
+.hero-stats{display:flex;gap:8px;margin-top:1rem;}
+.hero-stat{background:rgba(255,255,255,0.12);border-radius:var(--radius-xs);padding:8px 10px;flex:1;text-align:center;}
+.hero-stat-val{font-size:18px;font-weight:700;}
+.hero-stat-label{font-size:10px;opacity:0.7;margin-top:1px;}
+.stage-card{background:var(--surface);border:1.5px solid var(--border);border-radius:var(--radius);padding:1.25rem;margin-bottom:10px;}
+.stage-card.locked{opacity:0.55;}
+.stage-card.active-stage{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-bg);}
+.stage-card.completed{border-color:var(--green);}
+.stage-header{display:flex;align-items:center;gap:10px;margin-bottom:10px;}
+.stage-icon{width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0;}
+.si-locked{background:var(--locked-bg);}
+.si-active{background:var(--accent-bg);}
+.si-done{background:var(--green-bg);}
+.stage-title{font-size:14px;font-weight:600;}
+.stage-sub{font-size:12px;color:var(--text2);margin-top:1px;}
+.stage-badge{margin-left:auto;font-size:10px;font-weight:600;padding:3px 8px;border-radius:20px;white-space:nowrap;}
+.sb-locked{background:var(--locked-bg);color:var(--locked);}
+.sb-active{background:var(--accent-bg);color:var(--accent);}
+.sb-done{background:var(--green-bg);color:var(--green);}
+.checklist{display:flex;flex-direction:column;gap:6px;}
+.check-item{display:flex;align-items:center;gap:8px;padding:8px 10px;background:var(--bg);border-radius:var(--radius-xs);font-size:13px;}
+.check-item.done{background:var(--green-bg);}
+.check-dot{width:18px;height:18px;border-radius:50%;border:2px solid var(--border2);flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:10px;}
+.check-dot.done{background:var(--green);border-color:var(--green);color:white;}
+.check-label{flex:1;color:var(--text2);}
+.check-label.done{color:var(--green);font-weight:500;}
+.check-count{font-size:11px;font-weight:600;font-family:'DM Mono',monospace;color:var(--text3);}
+.approval-box{background:var(--amber-bg);border-radius:var(--radius-xs);padding:10px 12px;margin-top:10px;font-size:13px;color:var(--amber);display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+.approval-box.approved{background:var(--green-bg);color:var(--green);}
+.approval-btn{margin-left:auto;font-size:11px;font-weight:600;padding:5px 12px;border-radius:20px;border:none;cursor:pointer;font-family:'DM Sans',sans-serif;background:var(--amber);color:white;}
+.level-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-top:10px;}
+.level-badge{text-align:center;padding:8px 4px;border-radius:var(--radius-sm);border:1.5px solid var(--border);}
+.level-badge.earned{border-color:var(--green);}
+.level-badge-icon{font-size:18px;margin-bottom:3px;filter:grayscale(1);opacity:0.35;}
+.level-badge.earned .level-badge-icon{filter:none;opacity:1;}
+.level-badge-name{font-size:9px;font-weight:600;color:var(--text3);}
+.level-badge.earned .level-badge-name{color:var(--text2);}
+.level-badge-req{font-size:9px;color:var(--text3);}
+.streak-card{background:linear-gradient(135deg,#78350f,#d97706);border-radius:var(--radius);padding:1rem 1.25rem;margin-bottom:10px;color:white;display:flex;align-items:center;gap:12px;}
+.streak-fire{font-size:28px;}
+.streak-val{font-size:22px;font-weight:700;}
+.streak-sub{font-size:11px;opacity:0.7;margin-top:2px;}
+.form-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:1.25rem;margin-bottom:10px;}
+.form-section-title{font-size:13px;font-weight:600;color:var(--text);margin-bottom:1rem;}
+.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:1rem;}
+.form-group{display:flex;flex-direction:column;gap:4px;}
+.form-group.full{grid-column:1/-1;}
+label{font-size:11px;font-weight:600;color:var(--text2);text-transform:uppercase;letter-spacing:0.04em;}
+select,input[type=date],input[type=text],input[type=tel],input[type=email]{width:100%;padding:9px 10px;font-size:13px;border:1.5px solid var(--border2);border-radius:var(--radius-sm);background:var(--surface);color:var(--text);font-family:'DM Sans',sans-serif;-webkit-appearance:none;}
+select:focus,input:focus{outline:none;border-color:var(--accent);}
+.input-hint{font-size:11px;color:var(--text3);margin-top:2px;}
+.submit-btn{width:100%;background:var(--accent);color:white;border:none;border-radius:var(--radius-sm);padding:12px;font-size:14px;font-weight:600;cursor:pointer;font-family:'DM Sans',sans-serif;transition:opacity 0.15s;}
+.submit-btn:hover{opacity:0.88;}
+.submit-btn:disabled{opacity:0.5;cursor:not-allowed;}
+.msg{font-size:13px;padding:10px 12px;border-radius:var(--radius-sm);margin-bottom:10px;font-weight:500;}
+.msg-ok{background:var(--green-bg);color:var(--green);}
+.msg-err{background:var(--red-bg);color:var(--red);}
+.msg-info{background:var(--accent-bg);color:var(--accent);}
+.tab-pills{display:flex;gap:6px;margin-bottom:1rem;}
+.tab-pill{padding:6px 14px;font-size:12px;font-weight:600;border-radius:20px;border:1.5px solid var(--border2);background:none;cursor:pointer;font-family:'DM Sans',sans-serif;color:var(--text2);transition:all 0.12s;}
+.tab-pill.active{background:var(--accent);color:white;border-color:var(--accent);}
+.session-item{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-sm);padding:10px 12px;margin-bottom:6px;}
+.session-item-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:4px;}
+.session-item-date{font-size:12px;font-weight:600;}
+.session-item-slot{font-size:11px;color:var(--text3);}
+.session-badges{display:flex;gap:5px;flex-wrap:wrap;margin-bottom:6px;}
+.srb{font-size:10px;font-weight:500;padding:2px 7px;border-radius:20px;}
+.srb-coach{background:var(--accent-bg);color:var(--accent);}
+.srb-client{background:var(--green-bg);color:var(--green);}
+.srb-obs{background:var(--amber-bg);color:var(--amber);}
+.srb-booked{background:var(--surface2);color:var(--text2);border:1px solid var(--border2);}
+.srb-complete{background:var(--green-bg);color:var(--green);}
+.srb-session{background:var(--purple-bg);color:var(--purple);}
+.session-actions{display:flex;gap:5px;}
+.sa-btn{font-size:11px;font-weight:600;padding:4px 10px;border-radius:20px;border:none;cursor:pointer;font-family:'DM Sans',sans-serif;}
+.sa-mark{background:var(--surface2);color:var(--text2);border:1px solid var(--border2);}
+.sa-del{background:var(--red-bg);color:var(--red);}
+.lb-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);overflow:hidden;margin-bottom:10px;}
+.lb-header{padding:10px 14px;background:var(--surface2);border-bottom:1px solid var(--border);font-size:11px;font-weight:600;color:var(--text2);display:flex;justify-content:space-between;}
+.lb-row{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--border);}
+.lb-row:last-child{border-bottom:none;}
+.lb-row.me{background:var(--accent-bg);}
+.lb-rank{font-size:14px;font-weight:700;font-family:'DM Mono',monospace;color:var(--text3);min-width:24px;}
+.lb-rank.r1{color:#D4A017;}.lb-rank.r2{color:#607D8B;}.lb-rank.r3{color:#A0522D;}
+.lb-avatar{width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:600;flex-shrink:0;}
+.lb-name{font-size:13px;font-weight:500;flex:1;}
+.lb-name.me{font-weight:700;color:var(--accent);}
+.lb-score{font-size:13px;font-weight:700;font-family:'DM Mono',monospace;}
+.lb-extra{font-size:11px;color:var(--amber);font-weight:600;}
+.modal-overlay{position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.5);display:flex;align-items:flex-end;justify-content:center;z-index:1000;}
+.modal{background:var(--surface);border-radius:var(--radius) var(--radius) 0 0;padding:1.5rem 1.25rem;width:100%;max-width:480px;max-height:85vh;overflow-y:auto;box-shadow:var(--shadow-lg);}
+.modal-handle{width:36px;height:4px;background:var(--border2);border-radius:2px;margin:0 auto 1.25rem;}
+.modal-title{font-size:16px;font-weight:600;margin-bottom:1.25rem;}
+.confirm-text{font-size:14px;color:var(--text2);margin-bottom:1.5rem;line-height:1.65;}
+.btn-row{display:flex;gap:8px;}
+.btn-danger{background:var(--red);color:white;border:none;border-radius:var(--radius-sm);padding:10px 18px;font-size:14px;font-weight:600;cursor:pointer;font-family:'DM Sans',sans-serif;flex:1;}
+.cancel-btn{background:none;color:var(--text2);border:1.5px solid var(--border2);border-radius:var(--radius-sm);padding:10px 16px;font-size:14px;font-weight:500;cursor:pointer;font-family:'DM Sans',sans-serif;flex:1;}
+.sync-row{display:flex;align-items:center;justify-content:flex-end;gap:6px;font-size:11px;color:var(--text3);margin-bottom:1rem;cursor:pointer;}
+.sync-dot{width:6px;height:6px;border-radius:50%;background:var(--green);}
+.empty-state{text-align:center;padding:2rem;color:var(--text2);font-size:13px;}
+.tooltip-wrap{position:relative;display:inline-flex;}
+.tooltip-box{display:none;position:absolute;bottom:calc(100% + 6px);right:0;background:var(--text);color:#fff;font-size:11px;padding:8px 12px;border-radius:var(--radius-xs);width:220px;line-height:1.4;z-index:100;box-shadow:var(--shadow-lg);}
+.tooltip-wrap:hover .tooltip-box{display:block;}
+.saving-overlay{position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.3);display:flex;align-items:center;justify-content:center;z-index:2000;}
+.saving-box{background:white;border-radius:var(--radius);padding:1.5rem 2rem;text-align:center;font-size:14px;font-weight:600;color:var(--text);}
+/* Searchable observer selector */
+.obs-selector{position:relative;width:100%;}
+.obs-tags{display:flex;flex-wrap:wrap;gap:5px;min-height:40px;padding:6px 8px;border:1.5px solid var(--border2);border-radius:var(--radius-sm);background:var(--surface);cursor:text;align-items:center;}
+.obs-tags:focus-within{border-color:var(--accent);}
+.obs-tag{display:flex;align-items:center;gap:4px;background:var(--accent-bg);color:var(--accent);border-radius:20px;padding:3px 8px;font-size:12px;font-weight:500;}
+.obs-tag-remove{cursor:pointer;font-size:14px;line-height:1;color:var(--accent);opacity:0.7;}
+.obs-tag-remove:hover{opacity:1;}
+.obs-search-input{border:none;outline:none;font-size:13px;font-family:'DM Sans',sans-serif;background:transparent;min-width:100px;flex:1;color:var(--text);}
+.obs-dropdown{position:absolute;top:100%;left:0;right:0;background:var(--surface);border:1.5px solid var(--border2);border-radius:var(--radius-sm);box-shadow:var(--shadow-lg);z-index:100;max-height:200px;overflow-y:auto;display:none;margin-top:2px;}
+.obs-dropdown.open{display:block;}
+.obs-option{padding:10px 12px;font-size:13px;cursor:pointer;color:var(--text);transition:background 0.1s;}
+.obs-option:hover{background:var(--accent-bg);color:var(--accent);}
+.obs-option.selected{color:var(--text3);pointer-events:none;}
+.obs-hint{font-size:11px;color:var(--text3);margin-top:4px;}
+</style>
+</head>
+<body><div style="background:#B91C1C;color:#fff;text-align:center;padding:6px;font:600 13px sans-serif">TEST VERSION – not the real tracker</div>
+
+<div id="select-screen" class="select-screen">
+  <div class="select-logo">ADHD Coach <span>Journey</span></div>
+  <div class="select-sub" id="login-sub">Sign in with your email 👇</div>
+  <div id="login-box" style="width:100%;max-width:340px;display:flex;flex-direction:column;gap:10px;margin-top:8px">
+    <input id="login-email" type="email" autocomplete="email" placeholder="Your email" style="padding:12px 14px;border:1px solid var(--border2);border-radius:10px;font-size:16px">
+    <button id="login-send" onclick="requestCode()" style="padding:12px;border:none;border-radius:10px;background:var(--accent);color:#fff;font-size:16px;font-weight:600;cursor:pointer">Email me a code</button>
+    <input id="login-code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="6-digit code" style="display:none;padding:12px 14px;border:1px solid var(--border2);border-radius:10px;font-size:20px;letter-spacing:6px;text-align:center">
+    <button id="login-verify" onclick="verifyCode()" style="display:none;padding:12px;border:none;border-radius:10px;background:var(--accent);color:#fff;font-size:16px;font-weight:600;cursor:pointer">Sign in</button>
+    <button id="login-back" onclick="resetLogin()" style="display:none;background:none;border:none;color:var(--text3);font-size:13px;cursor:pointer">Use a different email</button>
+    <div id="login-msg" style="font-size:13px;color:var(--text2);text-align:center;min-height:18px"></div>
+  </div>
+  <div class="member-select-grid" id="member-select-grid" style="display:none"></div>
+</div>
+
+<div id="main-app" style="display:none">
+<div class="app">
+  <div class="top-bar">
+    <div class="top-bar-left">
+      <div class="top-avatar" id="top-avatar"></div>
+      <div><div class="top-name" id="top-name"></div><div class="top-stage" id="top-stage"></div></div>
+    </div>
+    <button class="switch-btn" onclick="signOut(true)">Sign out</button>
+  </div>
+  <div class="sync-row" onclick="loadAll()">
+    <div class="sync-dot" id="sync-dot"></div><span id="sync-text">Syncing...</span>
+    <span class="tooltip-wrap" style="margin-left:4px;cursor:help;position:relative;">
+      <span style="font-size:11px;color:var(--text3);border:1px solid var(--border2);border-radius:50%;width:15px;height:15px;display:inline-flex;align-items:center;justify-content:center;">?</span>
+      <span class="tooltip-box">Total practice + coaching sessions logged in the system. Green dot = connected to Google Sheets in real time.</span>
+    </span>
+  </div>
+  <div class="nav">
+    <button class="nav-btn active" onclick="switchNav('journey')">Journey</button>
+    <button class="nav-btn" onclick="switchNav('log')">Log</button>
+    <button class="nav-btn" onclick="switchNav('sessions')">Sessions</button>
+    <button class="nav-btn" onclick="switchNav('board')">Board</button>
+  </div>
+
+  <!-- JOURNEY -->
+  <div id="screen-journey" class="screen active">
+    <div id="journey-hero" class="journey-hero"></div>
+    <div id="streak-area"></div>
+    <div id="stage1-card"></div>
+    <div id="stage2-card"></div>
+    <div id="stage3-card"></div>
+  </div>
+
+  <!-- LOG -->
+  <div id="screen-log" class="screen">
+    <div class="tab-pills">
+      <button class="tab-pill active" id="log-tab-p" onclick="switchLogTab('p')">Practice</button>
+      <button class="tab-pill" id="log-tab-c" onclick="switchLogTab('c')">Coaching</button>
+      <button class="tab-pill" id="log-tab-bulk" onclick="switchLogTab('bulk')">Bulk add</button>
+    </div>
+    <div id="log-p">
+      <div class="form-card">
+        <div class="form-section-title">🎯 Log practice session</div>
+        <div id="p-msg" style="display:none" class="msg"></div>
+        <div class="form-grid">
+          <div class="form-group"><label>Date</label><input type="date" id="pf-date"/></div>
+          <div class="form-group"><label>Time slot</label><select id="pf-slot"></select></div>
+          <div class="form-group">
+            <label>Coach</label>
+            <select id="pf-coach" onchange="toggleOther('pf-coach','pf-coach-other')"></select>
+            <input type="text" id="pf-coach-other" placeholder="Enter coach name" style="display:none;margin-top:6px"/>
+          </div>
+          <div class="form-group">
+            <label>Client</label>
+            <input type="text" id="pf-client" placeholder="Name (group member or other)"/>
+            <div class="input-hint">Type any name — group members or external</div>
+          </div>
+          <div class="form-group full">
+            <label>Observer(s) — optional</label>
+            <div class="obs-selector" id="pf-obs-selector">
+              <div class="obs-tags" id="pf-obs-tags" onclick="focusObsInput('pf-obs-input')">
+                <input class="obs-search-input" id="pf-obs-input" placeholder="Search or type a name..." autocomplete="off"
+                  oninput="filterObs('pf')" onfocus="openObsDropdown('pf')" onkeydown="handleObsKey(event,'pf')"/>
+              </div>
+              <div class="obs-dropdown" id="pf-obs-dropdown"></div>
+            </div>
+            <div class="obs-hint">Search members or type any name and press Enter</div>
+          </div>
+          <div class="form-group full">
+            <label>Session # as coach</label>
+            <select id="pf-session-num">
+              <option value="">Select</option>
+              <option value="1">1</option>
+              <option value="2">2</option>
+              <option value="3">3</option>
+              <option value="4">4 — Evaluation session</option>
+            </select>
+          </div>
+          <div class="form-group full" id="pf-transcript-group" style="display:none">
+            <label>Transcript submitted to Dr. Huda?</label>
+            <select id="pf-transcript"><option value="No">No — not yet</option><option value="Yes">Yes — submitted</option></select>
+          </div>
+        </div>
+        <button class="submit-btn" id="p-submit-btn" onclick="submitPractice()">Book session</button>
+      </div>
+    </div>
+    <div id="log-c" style="display:none">
+      <div class="form-card">
+        <div class="form-section-title">⚡ Log coaching session</div>
+        <div id="c-msg" style="display:none" class="msg"></div>
+        <div class="form-grid">
+          <div class="form-group"><label>Date</label><input type="date" id="cf-date"/></div>
+          <div class="form-group"><label>Time slot</label><select id="cf-slot"></select></div>
+          <div class="form-group full"><label>Client name</label><input type="text" id="cf-client-name" placeholder="Full name"/></div>
+          <div class="form-group"><label>Client phone</label><input type="tel" id="cf-client-phone" placeholder="+971..."/></div>
+          <div class="form-group"><label>Client email</label><input type="email" id="cf-client-email" placeholder="email@..."/></div>
+          <div class="form-group full">
+            <label>Observer — optional</label>
+            <input type="text" id="cf-observer" placeholder="Name or leave blank"/>
+          </div>
+        </div>
+        <button class="submit-btn" id="c-submit-btn" onclick="submitCoaching()">Book session</button>
+      </div>
+    </div>
+    <div id="log-c-bulk" style="display:none">
+      <div class="form-card">
+        <div class="form-section-title">⚡ Bulk add past coaching sessions</div>
+        <div id="bulk-msg" style="display:none" class="msg"></div>
+        <div style="font-size:13px;color:var(--text2);margin-bottom:1rem;line-height:1.6">Already completed sessions you haven't logged yet? Enter the total number and a date range — they'll be added as completed sessions assigned to you.</div>
+        <div class="form-grid">
+          <div class="form-group full"><label>Number of sessions to add</label><input type="number" id="bulk-count" min="1" max="200" placeholder="e.g. 45"/></div>
+          <div class="form-group"><label>From date</label><input type="date" id="bulk-from"/></div>
+          <div class="form-group"><label>To date</label><input type="date" id="bulk-to"/></div>
+          <div class="form-group full"><label>Client name (optional — can be general)</label><input type="text" id="bulk-client" placeholder="e.g. Various clients"/></div>
+        </div>
+        <button class="submit-btn" id="bulk-submit-btn" onclick="submitBulk()">Add sessions</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- SESSIONS -->
+  <div id="screen-sessions" class="screen">
+    <div class="tab-pills">
+      <button class="tab-pill active" id="sess-tab-p" onclick="switchSessTab('p')">Practice</button>
+      <button class="tab-pill" id="sess-tab-c" onclick="switchSessTab('c')">Coaching</button>
+    </div>
+    <div id="sess-p"></div>
+    <div id="sess-c" style="display:none"></div>
+  </div>
+
+  <!-- LEADERBOARD -->
+  <div id="screen-board" class="screen">
+    <div class="tab-pills">
+      <button class="tab-pill active" id="lb-tab-m" onclick="switchLB('m')">This month</button>
+      <button class="tab-pill" id="lb-tab-a" onclick="switchLB('a')">All time</button>
+    </div>
+    <div id="lb-m"></div>
+    <div id="lb-a" style="display:none"></div>
+  </div>
+</div>
+</div>
+
+<!-- Edit Practice Modal -->
+<div class="modal-overlay" id="edit-p-modal" style="display:none">
+  <div class="modal">
+    <div class="modal-handle"></div>
+    <div class="modal-title">Edit practice session</div>
+    <div id="edit-p-msg" style="display:none" class="msg"></div>
+    <div class="form-grid">
+      <div class="form-group"><label>Date</label><input type="date" id="ep-date"/></div>
+      <div class="form-group"><label>Time slot</label><select id="ep-slot"></select></div>
+      <div class="form-group"><label>Coach</label><select id="ep-coach" onchange="toggleOther('ep-coach','ep-coach-other')"></select><input type="text" id="ep-coach-other" placeholder="Enter coach name" style="display:none;margin-top:6px"/></div>
+      <div class="form-group"><label>Client</label><input type="text" id="ep-client"/></div>
+      <div class="form-group full"><label>Observer(s)</label>
+        <div class="obs-selector" id="ep-obs-selector">
+          <div class="obs-tags" id="ep-obs-tags" onclick="focusObsInput('ep-obs-input')">
+            <input class="obs-search-input" id="ep-obs-input" placeholder="Search or type a name..." autocomplete="off"
+              oninput="filterObs('ep')" onfocus="openObsDropdown('ep')" onkeydown="handleObsKey(event,'ep')"/>
+          </div>
+          <div class="obs-dropdown" id="ep-obs-dropdown"></div>
+        </div>
+      </div>
+      <div class="form-group full"><label>Session #</label><select id="ep-session-num"><option value="">—</option><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4 — Evaluation session</option></select></div>
+      <div class="form-group full"><label>Transcript submitted?</label><select id="ep-transcript"><option value="No">No</option><option value="Yes">Yes</option></select></div>
+      <div class="form-group full">
+        <label>Status</label>
+        <select id="ep-status"><option value="Booked">Booked</option><option value="Complete">Complete</option></select>
+      </div>
+    </div>
+    <div class="btn-row" style="margin-top:0.5rem">
+      <button class="cancel-btn" onclick="document.getElementById('edit-p-modal').style.display='none'">Cancel</button>
+      <button class="submit-btn" id="ep-save-btn" onclick="saveEditPractice()" style="flex:1">Save changes</button>
+    </div>
+  </div>
+</div>
+
+<!-- Edit Coaching Modal -->
+<div class="modal-overlay" id="edit-c-modal" style="display:none">
+  <div class="modal">
+    <div class="modal-handle"></div>
+    <div class="modal-title">Edit coaching session</div>
+    <div id="edit-c-msg" style="display:none" class="msg"></div>
+    <div class="form-grid">
+      <div class="form-group"><label>Date</label><input type="date" id="ec-date"/></div>
+      <div class="form-group"><label>Time slot</label><select id="ec-slot"></select></div>
+      <div class="form-group full"><label>Client name</label><input type="text" id="ec-client-name"/></div>
+      <div class="form-group"><label>Client phone</label><input type="tel" id="ec-client-phone"/></div>
+      <div class="form-group"><label>Client email</label><input type="email" id="ec-client-email"/></div>
+      <div class="form-group full"><label>Observer</label><input type="text" id="ec-observer"/></div>
+      <div class="form-group full">
+        <label>Status</label>
+        <select id="ec-status"><option value="Booked">Booked</option><option value="Complete">Complete</option></select>
+      </div>
+    </div>
+    <div class="btn-row" style="margin-top:0.5rem">
+      <button class="cancel-btn" onclick="document.getElementById('edit-c-modal').style.display='none'">Cancel</button>
+      <button class="submit-btn" id="ec-save-btn" onclick="saveEditCoaching()" style="flex:1">Save changes</button>
+    </div>
+  </div>
+</div>
+
+<!-- Confirm Delete -->
+<div class="modal-overlay" id="del-modal" style="display:none">
+  <div class="modal">
+    <div class="modal-handle"></div>
+    <div class="modal-title">Delete session?</div>
+    <div class="confirm-text">This permanently removes the session and cannot be undone.</div>
+    <div class="btn-row">
+      <button class="cancel-btn" onclick="document.getElementById('del-modal').style.display='none'">Cancel</button>
+      <button class="btn-danger" onclick="confirmDelete()">Yes, delete</button>
+    </div>
+  </div>
+</div>
+
+<!-- Saving overlay -->
+<div class="saving-overlay" id="saving-overlay" style="display:none">
+  <div class="saving-box">⏳ Saving...</div>
+</div>
+
+<script>
+const API='https://script.google.com/macros/s/AKfycbxUp7AWZsdF_GOz4ncipQP08YnnNEkB3FklqLel442-7wHpgpqJTgmGtZ-CUkv1R7SpPQ/exec';
+const TOKEN_KEY='act_token'+(API.length%97);
+let TOKEN=null;try{TOKEN=localStorage.getItem(TOKEN_KEY);}catch(e){}
+function tok(){return '&token='+encodeURIComponent(TOKEN||'');}
+function localToday(){const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
+const MEMBERS=['Reem','Amani','Eman','Lina','Rayah','Sarah Ayouni','Maymouna','Shaban','Sarah Abbas','Mirna Kassis'];
+const SLOTS=['3:00–4:00 PM','4:00–5:00 PM','5:00–6:00 PM','6:00–7:00 PM','7:00–8:00 PM','8:00–9:00 PM'];
+const COLORS=[['#EBF0FD','#2D5BE3'],['#E6F5EE','#1A7F4B'],['#FEF3E2','#92530A'],['#FEE2E2','#B91C1C'],['#F3E8FF','#7C3AED'],['#E0F2FE','#0369A1'],['#FFF7ED','#C2410C'],['#F0FDF4','#166534'],['#FDF2F8','#9D174D'],['#ECFDF5','#065F46'],['#FFF1F2','#BE123C']];
+const LEVELS=[
+  {min:0,max:0,name:'Not started yet',emoji:'😴'},
+  {min:1,max:1,name:'First Step',emoji:'🌱'},
+  {min:2,max:4,name:'Getting Going',emoji:'⚡'},
+  {min:5,max:9,name:'Finding Rhythm',emoji:'🔥'},
+  {min:10,max:19,name:'Bronze Coach',emoji:'🥉'},
+  {min:20,max:29,name:'Silver Coach',emoji:'🥈'},
+  {min:30,max:39,name:'Gold Coach',emoji:'🥇'},
+  {min:40,max:49,name:'Platinum Coach',emoji:'💎'},
+  {min:50,max:74,name:'LDPA Certified!',emoji:'🏆'},
+  {min:75,max:99,name:'ICF Almost There',emoji:'🔥'},
+  {min:100,max:999,name:'ICF Certified!',emoji:'🎓'}
+];
+const BADGES=[
+  {name:'First Step',emoji:'🌱',req:1},
+  {name:'Bronze',emoji:'🥉',req:10},
+  {name:'Silver',emoji:'🥈',req:25},
+  {name:'Gold',emoji:'🥇',req:40},
+  {name:'Platinum',emoji:'💎',req:50},
+  {name:'Diamond',emoji:'💠',req:75},
+  {name:'ICF Master',emoji:'🎓',req:100}
+];
+
+let currentMember=null;
+let currentRole='Coach';
+let currentTrack='LDPA';
+let membersData=[];
+let checkpointsData=[];
+let practiceSessions=[],coachingSessions=[];
+let pendingDelete=null;
+
+// HELPERS
+function parseStatus(v){return(typeof v==='string'&&v.trim()==='Complete')?'Complete':'Booked';}
+function parseApproval(v){return typeof v==='string'&&v.trim()==='Approved';}
+function fmtDate(d){if(!d)return'—';const dt=new Date(d);if(isNaN(dt))return d;return dt.toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'numeric'});}
+function addDays(d,n){const r=new Date(d);r.setDate(r.getDate()+n);return r;}
+function setSyncStatus(ok,text){document.getElementById('sync-dot').style.background=ok?'#1A7F4B':'#B91C1C';document.getElementById('sync-text').textContent=text;}
+function showSaving(v){document.getElementById('saving-overlay').style.display=v?'flex':'none';}
+function showMsg(id,type,text){const el=document.getElementById(id);el.className='msg msg-'+type;el.textContent=text;el.style.display='block';if(type!=='info')setTimeout(()=>{el.style.display='none';},3000);}
+
+// API CALL — for writes (no-cors, can't read response)
+async function apiCall(params){
+  const url=API+'?'+params+tok();
+  try{await fetch(url,{mode:'no-cors'});}catch(e){}
+  await new Promise(r=>setTimeout(r,2000));
+}
+
+// API CALL WITH RESPONSE — for reads/checks where we need the result
+async function apiCallWithResponse(params){
+  const url=API+'?'+params+tok();
+  try{const res=await fetch(url);const j=await res.json();if(j&&j.status==='unauthorized'){signOut();return null;}return j;}catch(e){return null;}
+}
+
+// LOAD DATA
+async function loadAll(){
+  setSyncStatus(true,'Syncing...');
+  try{
+    const res=await fetch(API+'?action=getall'+tok());
+    const raw=await res.json();
+    if(raw&&raw.status==='unauthorized'){signOut();return;}
+    // Practice: A=Date B=Slot C=Coach D=Client E=Observers F=Session# G=Transcript H=HudaApproved I=Status J=LoggedAt
+    const pRaw=raw.practice||[];
+    practiceSessions=pRaw.slice(1).filter(r=>r[0]).map((r,i)=>({
+      rowIndex:i+2,
+      date:String(r[0]).split('T')[0],
+      slot:r[1],coach:r[2],client:r[3],
+      observers:r[4]?String(r[4]).split(',').map(s=>s.trim()).filter(Boolean):[],
+      sessionNum:String(r[5]||''),
+      transcript:r[6]||'No',
+      hudaApproved:parseApproval(r[7]),
+      status:parseStatus(r[8])
+    }));
+    // Coaching: A=Date B=Slot C=Coach D=ClientName E=ClientPhone F=ClientEmail G=Observer H=Status I=LoggedAt
+    const cRaw=raw.coaching||[];
+    coachingSessions=cRaw.slice(1).filter(r=>r[0]).map((r,i)=>({
+      rowIndex:i+2,
+      date:String(r[0]).split('T')[0],
+      slot:r[1],coach:r[2],
+      clientName:r[3],clientPhone:r[4],clientEmail:r[5],
+      observer:r[6]||'',
+      status:parseStatus(r[7])
+    }));
+    // Members: A=Name B=Track C=Role
+    const mRaw=raw.members||[];
+    membersData=mRaw.slice(1).filter(r=>r[0]).map(r=>({name:r[0],track:r[1]||'LDPA',role:r[2]||'Coach'}));
+    // Checkpoints: A=Coach B=Checkpoint C=Transcript D=Report E=Status F=SubmittedDate G=ReviewedDate
+    const cpRaw=raw.checkpoints||[];
+    checkpointsData=cpRaw.slice(1).filter(r=>r[0]).map(r=>({coach:r[0],checkpoint:parseInt(r[1]),transcript:r[2]||'',report:r[3]||'',status:r[4]||'',submittedDate:r[5]||'',reviewedDate:r[6]||''}));
+    // Update current member's track/role
+    if(currentMember){
+      const me=membersData.find(m=>m.name===currentMember);
+      if(me){currentTrack=me.track;currentRole=me.role;}
+    }
+    setSyncStatus(true,'Live · '+(practiceSessions.length+coachingSessions.length)+' sessions');
+  }catch(e){setSyncStatus(false,'Offline — tap to retry');}
+  refreshActive();
+}
+
+function refreshActive(){
+  updateTopStage();
+  const active=document.querySelector('.nav-btn.active');
+  if(!active)return;
+  const idx=Array.from(document.querySelectorAll('.nav-btn')).indexOf(active);
+  const screens=['journey','log','sessions','board'];
+  renderScreen(screens[idx]);
+}
+
+function renderScreen(s){
+  if(s==='journey')renderJourney();
+  else if(s==='sessions')renderSessions();
+  else if(s==='board')renderLeaderboard();
+}
+
+// MEMBER SELECT
+function buildMemberSelect(){
+  const allNames=[...MEMBERS,'Dr. Huda'];
+  document.getElementById('member-select-grid').innerHTML=allNames.map((m,i)=>{
+    const[bg,fg]=i<COLORS.length?COLORS[i]:['#F5F5F5','#333'];
+    const isDHS=m==='Dr. Huda';
+    return`<button class="member-select-btn" onclick="selectMember('${m}')" ${isDHS?'style="border-color:var(--purple);background:var(--purple-bg)"':''}>
+      <div class="member-select-avatar" style="background:${bg};color:${fg}">${m.slice(0,2).toUpperCase()}</div>
+      <div class="member-select-name">${m}</div>
+      ${isDHS?'<div style="font-size:10px;color:var(--purple);margin-top:2px">Supervisor</div>':''}
+    </button>`;
+  }).join('');
+}
+
+function selectMember(name,role){
+  currentMember=name;
+  const me=membersData.find(m=>m.name===name);
+  currentRole=role||(me?me.role:(name==='Dr. Huda'?'DHS':'Coach'));
+  currentTrack=me?me.track:'LDPA';
+  document.getElementById('select-screen').style.display='none';
+  document.getElementById('main-app').style.display='block';
+  const idx=MEMBERS.indexOf(name);
+  const[bg,fg]=idx>=0&&idx<COLORS.length?COLORS[idx]:['#F3E8FF','#7C3AED'];
+  const av=document.getElementById('top-avatar');
+  av.style.background=bg;av.style.color=fg;av.textContent=name.slice(0,2).toUpperCase();
+  document.getElementById('top-name').textContent=name;
+  if(currentRole==='DHS'){
+    document.querySelectorAll('.nav-btn').forEach((b,i)=>{
+      const labels=['Overview','Coaches','Sessions','Board'];
+      b.textContent=labels[i];
+    });
+  }else{
+    document.querySelectorAll('.nav-btn').forEach((b,i)=>{
+      const labels=['Journey','Log','Sessions','Board'];
+      b.textContent=labels[i];
+    });
+  }
+  buildForms();
+  loadAll();
+}
+
+function switchMember(){
+  currentMember=null;currentRole='Coach';currentTrack='LDPA';
+  document.getElementById('main-app').style.display='none';
+  document.getElementById('select-screen').style.display='flex';
+}
+
+// STATS
+function getMemberStats(name){
+  const donePractice=practiceSessions.filter(s=>s.status==='Complete');
+  const coachSessions=donePractice.filter(s=>s.coach===name).length;
+  const clientSessions=donePractice.filter(s=>s.client===name).length;
+  const obsSessions=donePractice.filter(s=>s.observers.includes(name)).length;
+  const practiceTotal=coachSessions+clientSessions+obsSessions;
+  const completedCoaching=coachingSessions.filter(s=>s.coach===name&&s.status==='Complete').length;
+  const me=membersData.find(m=>m.name===name);
+  const track=me?me.track:currentTrack;
+  const goal=track==='ICF'?100:50;
+  const checkpoints=track==='ICF'?[15,30,75]:[15,30,45];
+  const myCheckpoints=checkpointsData.filter(c=>c.coach===name);
+  return{coachSessions,clientSessions,obsSessions,practiceTotal,completedCoaching,track,goal,checkpoints,myCheckpoints};
+}
+
+function getStage(stats){
+  if(stats.practiceTotal>=9&&stats.coachSessions>=3&&stats.clientSessions>=3&&stats.obsSessions>=3){
+    if(stats.completedCoaching>=stats.goal)return 3;
+    return 2;
+  }
+  return 1;
+}
+
+function getLevel(n){return LEVELS.find(l=>n>=l.min&&n<=l.max)||LEVELS[0];}
+
+function getStreak(name){
+  const sessions=coachingSessions
+    .filter(s=>s.coach===name&&s.status==='Complete')
+    .map(s=>new Date(s.date)).sort((a,b)=>b-a);
+  if(!sessions.length)return 0;
+  let streak=0;
+  const now=new Date();
+  let wStart=new Date(now);
+  wStart.setDate(now.getDate()-now.getDay());
+  wStart.setHours(0,0,0,0);
+  for(let w=0;w<52;w++){
+    const wEnd=addDays(wStart,7);
+    const has=sessions.some(d=>d>=wStart&&d<wEnd);
+    if(has)streak++;
+    else if(w>0)break;
+    wStart=addDays(wStart,-7);
+  }
+  return streak;
+}
+
+function updateTopStage(){
+  if(!currentMember)return;
+  if(currentRole==='DHS'){document.getElementById('top-stage').textContent='Supervisor Dashboard';return;}
+  const stats=getMemberStats(currentMember);
+  const stage=getStage(stats);
+  const trackLabel=stats.track==='ICF'?'ICF':'LDPA';
+  const names=['','Stage 1 — Practice','Stage 2 — '+trackLabel+' Coaching ('+stats.goal+')','Certified ✓'];
+  document.getElementById('top-stage').textContent=names[stage];
+}
+
+// JOURNEY
+function renderJourney(){
+  if(currentRole==='DHS'){renderDHSDashboard();return;}
+  const stats=getMemberStats(currentMember);
+  const stage=getStage(stats);
+  const level=getLevel(stats.completedCoaching);
+  const streak=getStreak(currentMember);
+
+  // Track selector
+  const trackHTML=`<div style="display:flex;align-items:center;gap:8px;margin-bottom:1rem;padding:10px 14px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-sm);">
+    <span style="font-size:12px;color:var(--text2);">Track:</span>
+    <button onclick="switchTrack('LDPA')" style="font-size:12px;font-weight:600;padding:4px 12px;border-radius:20px;border:1.5px solid ${stats.track==='LDPA'?'var(--accent)':'var(--border2)'};background:${stats.track==='LDPA'?'var(--accent-bg)':'none'};color:${stats.track==='LDPA'?'var(--accent)':'var(--text2)'};cursor:pointer;font-family:'DM Sans',sans-serif;">LDPA (50)</button>
+    <button onclick="switchTrack('ICF')" style="font-size:12px;font-weight:600;padding:4px 12px;border-radius:20px;border:1.5px solid ${stats.track==='ICF'?'var(--purple)':'var(--border2)'};background:${stats.track==='ICF'?'var(--purple-bg)':'none'};color:${stats.track==='ICF'?'var(--purple)':'var(--text2)'};cursor:pointer;font-family:'DM Sans',sans-serif;">ICF (100)</button>
+    ${stats.track==='ICF'?'<span style="font-size:10px;color:var(--amber);">1-on-1 mentoring has fees</span>':''}
+  </div>`;
+
+  // Hero
+  let hero='';
+  if(stage===1){
+    const pct=Math.min(100,Math.round((stats.practiceTotal/9)*100));
+    hero=`<div class="hero-label">Your journey</div>
+      <div class="hero-level">Stage 1 — Practice</div>
+      <div class="hero-sub">Complete 9 practice sessions (3 as each role) to advance</div>
+      <div class="hero-progress-bg"><div class="hero-progress-fill" style="width:${pct}%"></div></div>
+      <div class="hero-progress-label"><span>${stats.practiceTotal}/9 sessions done</span><span>${pct}%</span></div>
+      <div class="hero-stats">
+        <div class="hero-stat"><div class="hero-stat-val">${stats.coachSessions}</div><div class="hero-stat-label">As Coach</div></div>
+        <div class="hero-stat"><div class="hero-stat-val">${stats.clientSessions}</div><div class="hero-stat-label">As Client</div></div>
+        <div class="hero-stat"><div class="hero-stat-val">${stats.obsSessions}</div><div class="hero-stat-label">Observer</div></div>
+      </div>`;
+  }else if(stage===2){
+    const pct=Math.min(100,Math.round((stats.completedCoaching/stats.goal)*100));
+    const next=LEVELS.find(l=>l.min>stats.completedCoaching);
+    hero=`<div class="hero-label">${level.emoji} ${level.name}</div>
+      <div class="hero-level">${stats.completedCoaching} / ${stats.goal} coaching sessions</div>
+      <div class="hero-sub">${next&&stats.completedCoaching<stats.goal?`${next.min-stats.completedCoaching} more to reach ${next.name}`:'Keep going! 💪'}</div>
+      <div class="hero-progress-bg"><div class="hero-progress-fill" style="width:${pct}%"></div></div>
+      <div class="hero-progress-label"><span>${stats.track} track</span><span>${pct}%</span></div>
+      <div class="hero-stats">
+        <div class="hero-stat"><div class="hero-stat-val">${stats.completedCoaching}</div><div class="hero-stat-label">Done</div></div>
+        <div class="hero-stat"><div class="hero-stat-val">${Math.max(0,stats.goal-stats.completedCoaching)}</div><div class="hero-stat-label">Left</div></div>
+        <div class="hero-stat"><div class="hero-stat-val">${streak}🔥</div><div class="hero-stat-label">Streak</div></div>
+      </div>`;
+  }else{
+    hero=`<div class="hero-label">🏆 Certified!</div>
+      <div class="hero-level">${stats.track} — ${stats.goal} sessions completed</div>
+      <div class="hero-sub">Congratulations! You've completed your certification journey.</div>
+      <div class="hero-progress-bg"><div class="hero-progress-fill" style="width:100%"></div></div>`;
+  }
+  document.getElementById('journey-hero').innerHTML=trackHTML+hero;
+
+  // Streak card + Trophy case
+  let streakHTML=streak>1?`<div class="streak-card">
+    <div class="streak-fire">🔥</div>
+    <div><div class="streak-val">${streak} week streak!</div><div class="streak-sub">Don't break the chain 💪</div></div>
+  </div>`:'';
+  streakHTML+=renderTrophyCase(currentMember);
+  document.getElementById('streak-area').innerHTML=streakHTML;
+
+  // Stage 1 — Practice
+  const s1done=stats.coachSessions>=3&&stats.clientSessions>=3&&stats.obsSessions>=3;
+  document.getElementById('stage1-card').innerHTML=`
+    <div class="stage-card ${s1done?'completed':'active-stage'}">
+      <div class="stage-header">
+        <div class="stage-icon ${s1done?'si-done':'si-active'}">${s1done?'✅':'🎯'}</div>
+        <div><div class="stage-title">Stage 1 — Practice</div><div class="stage-sub">9 sessions: 3 as coach, 3 as client, 3 as observer</div></div>
+        <span class="stage-badge ${s1done?'sb-done':'sb-active'}">${s1done?'✓ Done':'In progress'}</span>
+      </div>
+      <div class="checklist">
+        ${['coachSessions','clientSessions','obsSessions'].map((k,i)=>{
+          const labels=['Sessions as coach','Sessions as client','Sessions as observer'];
+          const v=stats[k];
+          return`<div class="check-item ${v>=3?'done':''}">
+            <div class="check-dot ${v>=3?'done':''}">✓</div>
+            <div class="check-label ${v>=3?'done':''}">${labels[i]}</div>
+            <div class="check-count">${v}/3</div>
+          </div>`;
+        }).join('')}
+      </div>
+    </div>`;
+
+  // Stage 2 — Coaching with checkpoints
+  const s2locked=!s1done;
+  const s2done=stats.completedCoaching>=stats.goal;
+  const checkpointHTML=stats.checkpoints.map(cp=>{
+    const reached=stats.completedCoaching>=cp;
+    const cpData=stats.myCheckpoints.find(c=>c.checkpoint===cp);
+    const hasTranscript=cpData&&cpData.transcript;
+    const hasReport=cpData&&cpData.report;
+    const statusLabel=!reached?'🔒 '+cp+' sessions':hasReport?'✅ Reviewed':hasTranscript?'⏳ Pending review':'📝 Submit transcript';
+    const isICF=stats.track==='ICF';
+    const cpType=isICF?'1-on-1 mentoring':'Written report';
+    let cpContent='';
+    if(reached&&!hasTranscript){
+      cpContent=`<div style="margin-top:8px"><button onclick="submitTranscript(${cp})" style="font-size:11px;padding:6px 12px;background:var(--accent);color:#fff;border:none;border-radius:var(--radius-xs);cursor:pointer;font-family:'DM Sans',sans-serif;">Upload transcript</button></div>`;
+    }
+    if(hasTranscript&&!hasReport){
+      cpContent=`<div style="margin-top:6px;font-size:11px;color:var(--amber);">⏳ Transcript submitted — waiting for Dr. Huda's feedback</div>`;
+    }
+    if(hasReport){
+      cpContent=`<div style="margin-top:6px"><button onclick="viewReport(${cp})" style="font-size:11px;padding:6px 12px;background:var(--green);color:#fff;border:none;border-radius:var(--radius-xs);cursor:pointer;font-family:'DM Sans',sans-serif;">View feedback report</button></div>`;
+    }
+    return`<div class="check-item ${hasReport?'done':reached?'':''}">
+      <div class="check-dot ${hasReport?'done':reached?'active':''}">${hasReport?'✓':reached?'!':'·'}</div>
+      <div style="flex:1">
+        <div class="check-label ${hasReport?'done':''}" style="font-size:12px">Checkpoint at session ${9+cp} ${isICF&&[15,30,75].includes(cp)?'(fee applies)':''}</div>
+        <div style="font-size:10px;color:var(--text3)">${cpType} · ${statusLabel}</div>
+        ${cpContent}
+      </div>
+    </div>`;
+  }).join('');
+
+  document.getElementById('stage2-card').innerHTML=`
+    <div class="stage-card ${s2locked?'locked':s2done?'completed':'active-stage'}">
+      <div class="stage-header">
+        <div class="stage-icon ${s2locked?'si-locked':s2done?'si-done':'si-active'}">${s2locked?'🔒':s2done?'🏆':'⚡'}</div>
+        <div><div class="stage-title">Stage 2 — ${stats.track} Coaching</div><div class="stage-sub">${stats.goal} sessions with real clients</div></div>
+        <span class="stage-badge ${s2locked?'sb-locked':s2done?'sb-done':'sb-active'}">${s2locked?'Locked':s2done?'🏆 Done!':stats.completedCoaching+'/'+stats.goal}</span>
+      </div>
+      ${!s2locked?`<div class="checklist">${checkpointHTML}</div>
+      <div class="level-grid" style="margin-top:12px">
+        ${BADGES.filter(b=>b.req<=stats.goal).map(b=>{const earned=stats.completedCoaching>=b.req;return`<div class="level-badge ${earned?'earned':''}">
+          <div class="level-badge-icon">${b.emoji}</div>
+          <div class="level-badge-name">${b.name}</div>
+          <div class="level-badge-req">${b.req}+</div>
+        </div>`;}).join('')}
+      </div>`:''}
+    </div>`;
+
+  // Stage 3 — Certified
+  document.getElementById('stage3-card').innerHTML=`
+    <div class="stage-card ${s2done?'completed':'locked'}">
+      <div class="stage-header">
+        <div class="stage-icon ${s2done?'si-done':'si-locked'}">${s2done?'🎓':'🔒'}</div>
+        <div><div class="stage-title">${stats.track} Certified</div><div class="stage-sub">All ${9+stats.goal} sessions completed</div></div>
+        <span class="stage-badge ${s2done?'sb-done':'sb-locked'}">${s2done?'✓ Certified':'Locked'}</span>
+      </div>
+    </div>`;
+}
+
+// TRACK SWITCH
+async function switchTrack(track){
+  if(track===currentTrack)return;
+  if(!confirm('Switch to '+track+'? Your goal changes to '+(track==='ICF'?'100':'50')+' sessions.'))return;
+  currentTrack=track;
+  showSaving(true);
+  await apiCall('action=updatetrack&name='+encodeURIComponent(currentMember)+'&track='+track);
+  const me=membersData.find(m=>m.name===currentMember);
+  if(me)me.track=track; else membersData.push({name:currentMember,track,role:'Coach'});
+  showSaving(false);
+  await loadAll();
+}
+
+// TRANSCRIPT SUBMISSION
+async function submitTranscript(checkpoint){
+  const text=prompt('Paste your transcript for checkpoint at session '+(9+checkpoint)+':');
+  if(!text||!text.trim())return;
+  showSaving(true);
+  await apiCall('action=submittranscript&coach='+encodeURIComponent(currentMember)+'&checkpoint='+checkpoint+'&transcript='+encodeURIComponent(text.trim()));
+  showSaving(false);
+  await loadAll();
+}
+
+// VIEW REPORT
+function viewReport(checkpoint){
+  const cp=checkpointsData.find(c=>c.coach===currentMember&&c.checkpoint===checkpoint);
+  if(!cp||!cp.report){alert('No report available yet.');return;}
+  alert('Dr. Huda\'s Feedback (Session '+(9+checkpoint)+'):\n\n'+cp.report);
+}
+
+// DHS DASHBOARD
+function renderDHSDashboard(){
+  const coaches=membersData.filter(m=>m.role==='Coach');
+  let html='<div class="hero-label">Dr. Huda — Supervisor Dashboard</div>';
+  html+='<div style="font-size:12px;color:var(--text2);margin-bottom:1rem;">'+coaches.length+' coaches · Review pending transcripts & upload feedback</div>';
+
+  // Pending reviews
+  const pending=checkpointsData.filter(c=>c.status==='Submitted');
+  if(pending.length){
+    html+='<div style="font-size:13px;font-weight:600;margin-bottom:8px;">📝 Pending Reviews ('+pending.length+')</div>';
+    pending.forEach(c=>{
+      html+=`<div class="stage-card active-stage" style="margin-bottom:8px;padding:12px;">
+        <div style="font-weight:600;font-size:13px;">${c.coach} — Checkpoint ${9+c.checkpoint}</div>
+        <div style="font-size:11px;color:var(--text2);margin:4px 0;">Submitted: ${fmtDate(c.submittedDate)}</div>
+        <div style="font-size:11px;background:var(--surface2);padding:8px;border-radius:var(--radius-xs);margin:6px 0;max-height:100px;overflow:auto;">${c.transcript}</div>
+        <button onclick="submitDHSReport('${c.coach}',${c.checkpoint})" style="font-size:11px;padding:6px 12px;background:var(--green);color:#fff;border:none;border-radius:var(--radius-xs);cursor:pointer;font-family:'DM Sans',sans-serif;">Upload feedback report</button>
+      </div>`;
+    });
+  }else{
+    html+='<div style="font-size:12px;color:var(--text3);margin-bottom:1rem;">No pending reviews 👍</div>';
+  }
+
+  // All coaches overview
+  html+='<div style="font-size:13px;font-weight:600;margin:1rem 0 8px;">👥 All Coaches</div>';
+  coaches.forEach(m=>{
+    const stats=getMemberStats(m.name);
+    const stage=getStage(stats);
+    const stageNames=['','Practice','Coaching','Certified'];
+    const reviewed=stats.myCheckpoints.filter(c=>c.status==='Reviewed').length;
+    const pendingCount=stats.myCheckpoints.filter(c=>c.status==='Submitted').length;
+    const idx=MEMBERS.indexOf(m.name);
+    const[bg,fg]=idx>=0&&idx<COLORS.length?COLORS[idx]:['#F5F5F5','#333'];
+    html+=`<div style="background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);margin-bottom:6px;padding:12px 14px;">
+      <div style="display:flex;align-items:center;gap:10px;">
+        <div style="width:36px;height:36px;border-radius:50%;background:${bg};color:${fg};display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:600;flex-shrink:0;">${m.name.slice(0,2).toUpperCase()}</div>
+        <div style="flex:1;">
+          <div style="font-weight:600;font-size:14px;color:var(--text);">${m.name} <span style="font-size:10px;color:var(--text3);">${m.track}</span></div>
+          <div style="font-size:11px;color:var(--text2);">Stage ${stage} — ${stageNames[stage]} · ${stats.completedCoaching}/${stats.goal} coaching</div>
+        </div>
+        <div style="text-align:right;">
+          ${pendingCount?'<div style="font-size:10px;background:var(--amber-bg);color:var(--amber);padding:2px 6px;border-radius:10px;">'+pendingCount+' pending</div>':''}
+          ${reviewed?'<div style="font-size:10px;background:var(--green-bg);color:var(--green);padding:2px 6px;border-radius:10px;">'+reviewed+' reviewed</div>':''}
+        </div>
+      </div>
+    </div>`;
+  });
+
+  document.getElementById('journey-hero').innerHTML=html;
+  document.getElementById('streak-area').innerHTML='';
+  document.getElementById('stage1-card').innerHTML='';
+  document.getElementById('stage2-card').innerHTML='';
+  document.getElementById('stage3-card').innerHTML='';
+}
+
+// DHS REPORT UPLOAD
+async function submitDHSReport(coach,checkpoint){
+  const text=prompt('Enter feedback report for '+coach+' (checkpoint '+checkpoint+'):');
+  if(!text||!text.trim())return;
+  showSaving(true);
+  await apiCall('action=submitreport&coach='+encodeURIComponent(coach)+'&checkpoint='+checkpoint+'&report='+encodeURIComponent(text.trim()));
+  showSaving(false);
+  await loadAll();
+}
+
+// SESSIONS
+function renderSessions(){
+  const myP=practiceSessions.filter(s=>s.coach===currentMember||s.client===currentMember||s.observers.includes(currentMember));
+  const myC=coachingSessions.filter(s=>s.coach===currentMember);
+
+  document.getElementById('sess-p').innerHTML=myP.length?[...myP].reverse().map(s=>{
+    const myRole=s.coach===currentMember?'coach':s.client===currentMember?'client':'observer';
+    return`<div class="session-item">
+      <div class="session-item-top">
+        <span class="session-item-date">${fmtDate(s.date)} · ${s.slot}</span>
+        <span class="srb ${myRole==='coach'?'srb-coach':myRole==='client'?'srb-client':'srb-obs'}">${myRole}</span>
+      </div>
+      <div class="session-badges">
+        <span class="srb srb-coach">${s.coach||'—'}</span>
+        <span class="srb srb-client">${s.client||'—'}</span>
+        ${s.sessionNum?`<span class="srb srb-session">Session ${s.sessionNum}</span>`:''}
+        <span class="srb ${s.status==='Complete'?'srb-complete':'srb-booked'}">${s.status}</span>
+      </div>
+      <div class="session-actions">
+        ${s.status!=='Complete'?`<button class="sa-btn sa-mark" onclick="markComplete('practice',${s.rowIndex})">Mark complete</button>`:''}
+        ${!s.observers.includes(currentMember)&&s.coach!==currentMember&&s.client!==currentMember?`<button class="sa-btn" style="background:var(--purple-bg);color:var(--purple)" onclick="joinAsObserver(${s.rowIndex})">Join as observer</button>`:''}
+        <button class="sa-btn" style="background:var(--accent-bg);color:var(--accent)" onclick="openEditPractice(${s.rowIndex})">Edit</button>
+        <button class="sa-btn sa-del" onclick="askDelete('practice',${s.rowIndex})">Delete</button>
+      </div>
+    </div>`;
+  }).join(''):'<div class="empty-state">No practice sessions yet</div>';
+
+  document.getElementById('sess-c').innerHTML=myC.length?[...myC].reverse().map(s=>`
+    <div class="session-item">
+      <div class="session-item-top">
+        <span class="session-item-date">${fmtDate(s.date)} · ${s.slot}</span>
+        <span class="srb ${s.status==='Complete'?'srb-complete':'srb-booked'}">${s.status}</span>
+      </div>
+      <div class="session-badges">
+        <span class="srb srb-client">${s.clientName||'—'}</span>
+        ${s.clientPhone?`<span class="srb" style="background:var(--surface2);color:var(--text2)">${s.clientPhone}</span>`:''}
+        ${s.observer?`<span class="srb srb-obs">👁 ${s.observer}</span>`:''}
+      </div>
+      <div class="session-actions">
+        ${s.status!=='Complete'?`<button class="sa-btn sa-mark" onclick="markComplete('coaching',${s.rowIndex})">Mark complete</button>`:''}
+        <button class="sa-btn" style="background:var(--accent-bg);color:var(--accent)" onclick="openEditCoaching(${s.rowIndex})">Edit</button>
+        <button class="sa-btn sa-del" onclick="askDelete('coaching',${s.rowIndex})">Delete</button>
+      </div>
+    </div>`).join(''):'<div class="empty-state">No coaching sessions yet</div>';
+}
+
+// LEADERBOARD
+// TROPHIES — auto-calculated from session data
+function getMonthlyTrophies(){
+  const allSessions=[...practiceSessions,...coachingSessions].filter(s=>s.status==='Complete');
+  const months=new Map();
+  allSessions.forEach(s=>{
+    const d=new Date(s.date);
+    if(isNaN(d))return;
+    const key=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');
+    if(!months.has(key))months.set(key,[]);
+    months.get(key).push(s);
+  });
+  const now=new Date();
+  const currentKey=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0');
+  const trophies={};
+  MEMBERS.forEach(m=>{trophies[m]=[];});
+  const sortedMonths=[...months.keys()].sort();
+  sortedMonths.forEach(key=>{
+    if(key===currentKey)return;
+    const sessions=months.get(key);
+    const counts=MEMBERS.map(m=>({name:m,count:sessions.filter(s=>s.coach===m).length})).filter(x=>x.count>0).sort((a,b)=>b.count-a.count);
+    if(!counts.length)return;
+    const [y,mo]=key.split('-');
+    const label=new Date(parseInt(y),parseInt(mo)-1).toLocaleDateString('en-GB',{month:'short',year:'numeric'});
+    if(counts[0])trophies[counts[0].name].push({month:label,rank:1,emoji:'🥇'});
+    if(counts[1]&&counts[1].count>0)trophies[counts[1].name].push({month:label,rank:2,emoji:'🥈'});
+    if(counts[2]&&counts[2].count>0)trophies[counts[2].name].push({month:label,rank:3,emoji:'🥉'});
+  });
+  return trophies;
+}
+
+function getPodiumStreak(trophyList){
+  if(!trophyList.length)return 0;
+  let streak=0;
+  const now=new Date();
+  let checkDate=new Date(now.getFullYear(),now.getMonth()-1,1);
+  for(let i=0;i<24;i++){
+    const label=checkDate.toLocaleDateString('en-GB',{month:'short',year:'numeric'});
+    if(trophyList.some(t=>t.month===label))streak++;
+    else break;
+    checkDate.setMonth(checkDate.getMonth()-1);
+  }
+  return streak;
+}
+
+function getStreakBadge(streak){
+  if(streak>=6)return'💎';
+  if(streak>=3)return'⚡';
+  if(streak>=2)return'🔥';
+  return'';
+}
+
+function renderTrophyCase(name){
+  const trophies=getMonthlyTrophies();
+  const my=trophies[name]||[];
+  if(!my.length)return'';
+  const streak=getPodiumStreak(my);
+  const badge=getStreakBadge(streak);
+  return`<div style="background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:14px;margin-bottom:12px;">
+    <div style="font-size:13px;font-weight:600;margin-bottom:8px;">🏆 Trophy Case ${badge?'<span style="margin-left:4px;">'+badge+' '+streak+' month streak</span>':''}</div>
+    <div style="display:flex;flex-wrap:wrap;gap:6px;">
+      ${my.map(t=>`<span style="font-size:12px;background:var(--surface2);padding:4px 10px;border-radius:16px;">${t.emoji} ${t.month}</span>`).join('')}
+    </div>
+  </div>`;
+}
+
+function renderLeaderboard(){
+  const now=new Date();
+  const mStart=new Date(now.getFullYear(),now.getMonth(),1);
+
+  // One metric: completed sessions as coach (practice + coaching combined)
+  const allSessions=[...practiceSessions,...coachingSessions];
+  const trophies=getMonthlyTrophies();
+  const allTime=MEMBERS.map((m,i)=>{
+    const stats=getMemberStats(m);
+    const score=allSessions.filter(s=>s.coach===m&&s.status==='Complete').length;
+    const myTrophies=trophies[m]||[];
+    const podiumStreak=getPodiumStreak(myTrophies);
+    return{name:m,colorIdx:i,score,goal:stats.goal,track:stats.track,streak:getStreak(m),level:getLevel(score),trophies:myTrophies,podiumStreak};
+  }).sort((a,b)=>b.score-a.score);
+  const monthly=MEMBERS.map((m,i)=>({
+    name:m,colorIdx:i,
+    score:allSessions.filter(s=>s.coach===m&&s.status==='Complete'&&new Date(s.date)>=mStart).length
+  })).sort((a,b)=>b.score-a.score);
+
+  const renderLB=(data,showExtra,showGoal)=>{
+    if(data.every(d=>d.score===0))return'<div class="empty-state">No completed sessions yet — be first! 🚀</div>';
+    return`<div class="lb-card">
+      <div class="lb-header"><span>Coach</span><span>Sessions</span></div>
+      ${data.map((d,i)=>{
+        const[bg,fg]=COLORS[d.colorIdx];
+        const rc=i===0?'r1':i===1?'r2':i===2?'r3':'';
+        const re=i===0?'🥇':i===1?'🥈':i===2?'🥉':'#'+(i+1);
+        return`<div class="lb-row ${d.name===currentMember?'me':''}">
+          <div class="lb-rank ${rc}">${re}</div>
+          <div class="lb-avatar" style="background:${bg};color:${fg}">${d.name.slice(0,2).toUpperCase()}</div>
+          <div class="lb-name ${d.name===currentMember?'me':''}">${d.name}${d.name===currentMember?' 👈':''}${showGoal&&d.track?' <span style="font-size:9px;color:var(--text3)">'+d.track+'</span>':''}${showGoal&&d.trophies&&d.trophies.length?' <span style="font-size:9px;">'+d.trophies.map(t=>t.emoji).join('')+'</span>':''}</div>
+          ${showExtra&&d.podiumStreak>=2?`<div class="lb-extra">${getStreakBadge(d.podiumStreak)}</div>`:''}
+          ${showExtra?`<div class="lb-extra" style="color:var(--text3)">${d.level.emoji}</div>`:''}
+          <div class="lb-score">${d.score}${showGoal&&d.goal?'/'+d.goal:''}</div>
+        </div>`;
+      }).join('')}
+    </div>`;
+  };
+
+  const trophyExplainer=`<div style="background:var(--surface2);border-radius:var(--radius-sm);padding:10px 14px;margin-top:12px;font-size:11px;color:var(--text2);line-height:1.6;">
+    <div style="font-weight:600;margin-bottom:4px;">🏆 How trophies work</div>
+    Top 3 coaches each month earn a trophy:<br>
+    🥇 1st place · 🥈 2nd place · 🥉 3rd place<br>
+    Stay on the podium to earn streak badges:<br>
+    🔥 2 months · ⚡ 3 months · 💎 6 months
+  </div>`;
+
+  document.getElementById('lb-m').innerHTML=`
+    <div style="font-size:12px;color:var(--text2);margin-bottom:10px">Resets every month · ${now.toLocaleDateString('en-GB',{month:'long',year:'numeric'})}</div>
+    ${renderLB(monthly,false,false)}
+    ${trophyExplainer}`;
+
+  document.getElementById('lb-a').innerHTML=`
+    <div style="font-size:12px;color:var(--text2);margin-bottom:10px">All-time progress 🏅</div>
+    ${renderLB(allTime,true,true)}
+    ${trophyExplainer}`;
+}
+
+// MARK COMPLETE
+async function markComplete(sheet,rowIndex){
+  showSaving(true);
+  await apiCall('action=complete&sheet='+sheet+'&row='+rowIndex);
+  await loadAll();
+  showSaving(false);
+}
+
+// DELETE
+function askDelete(sheet,rowIndex){
+  pendingDelete={sheet,rowIndex};
+  document.getElementById('del-modal').style.display='flex';
+}
+async function confirmDelete(){
+  document.getElementById('del-modal').style.display='none';
+  if(!pendingDelete)return;
+  showSaving(true);
+  await apiCall('action=delete&sheet='+pendingDelete.sheet+'&row='+pendingDelete.rowIndex);
+  await loadAll();
+  showSaving(false);
+  pendingDelete=null;
+}
+
+// SUBMIT PRACTICE
+async function submitPractice(){
+  const date=document.getElementById('pf-date').value;
+  const slot=document.getElementById('pf-slot').value;
+  const coach=getCoachValue('pf-coach','pf-coach-other');
+  const client=document.getElementById('pf-client').value.trim();
+  const obs=getObsValue('pf');
+  const sessionNum=document.getElementById('pf-session-num').value;
+  const transcript=document.getElementById('pf-transcript').value;
+  if(!date||!slot||!coach||!client){showMsg('p-msg','err','Date, slot, coach and client are required.');return;}
+  const btn=document.getElementById('p-submit-btn');
+  btn.disabled=true;btn.textContent='Saving...';
+  showMsg('p-msg','info','Saving to sheet...');
+  const row=[date,slot,coach,client,obs,sessionNum,transcript,'Booked','',new Date().toISOString()];
+  const result=await apiCallWithResponse('action=add&sheet=practice&row='+encodeURIComponent(JSON.stringify(row)));
+  await loadAll();
+  if(result&&result.status==='duplicate'){showMsg('p-msg','err','This session already exists (same date, slot and coach).');btn.disabled=false;btn.textContent='Book session';return;}
+  showMsg('p-msg','ok','Session booked! ✓');
+  document.getElementById('pf-client').value='';
+  initObs('pf', []);
+  document.getElementById('pf-session-num').value='';
+  document.getElementById('pf-transcript').value='No';
+  document.getElementById('pf-session-num').value='';
+  document.getElementById('pf-transcript').value='No';
+  btn.disabled=false;btn.textContent='Book session';
+}
+
+// SUBMIT COACHING
+async function submitCoaching(){
+  const date=document.getElementById('cf-date').value;
+  const slot=document.getElementById('cf-slot').value;
+  const clientName=document.getElementById('cf-client-name').value.trim();
+  const clientPhone=document.getElementById('cf-client-phone').value.trim();
+  const clientEmail=document.getElementById('cf-client-email').value.trim();
+  const observer=document.getElementById('cf-observer').value.trim();
+  if(!date||!slot||!clientName){showMsg('c-msg','err','Date, slot and client name are required.');return;}
+  const btn=document.getElementById('c-submit-btn');
+  btn.disabled=true;btn.textContent='Saving...';
+  showMsg('c-msg','info','Saving to sheet...');
+  const row=[date,slot,currentMember,clientName,clientPhone,clientEmail,observer,'Booked',new Date().toISOString()];
+  const result=await apiCallWithResponse('action=add&sheet=coaching&row='+encodeURIComponent(JSON.stringify(row)));
+  await loadAll();
+  if(result&&result.status==='duplicate'){showMsg('c-msg','err','This session already exists (same date, slot and coach).');btn.disabled=false;btn.textContent='Book session';return;}
+  showMsg('c-msg','ok','Session booked! ✓');
+  document.getElementById('cf-client-name').value='';
+  document.getElementById('cf-client-phone').value='';
+  document.getElementById('cf-client-email').value='';
+  document.getElementById('cf-observer').value='';
+  btn.disabled=false;btn.textContent='Book session';
+}
+
+// EDIT PRACTICE
+function openEditPractice(rowIndex){
+  const s=practiceSessions.find(s=>s.rowIndex===rowIndex);
+  if(!s)return;
+  const sOpts=SLOTS.map(sl=>`<option value="${sl}" ${sl===s.slot?'selected':''}>${sl}</option>`).join('');
+  const isExternal=s.coach&&!MEMBERS.includes(s.coach);
+  const mOptsEdit='<option value="">—</option>'+MEMBERS.map(m=>`<option value="${m}" ${m===s.coach?'selected':''}>${m}</option>`).join('')+`<option value="Other" ${isExternal?'selected':''}>Other (external coach)</option>`;
+  document.getElementById('ep-date').value=s.date;
+  document.getElementById('ep-slot').innerHTML=sOpts;
+  document.getElementById('ep-coach').innerHTML=mOptsEdit;
+  const coachOther=document.getElementById('ep-coach-other');
+  coachOther.style.display=isExternal?'block':'none';
+  coachOther.value=isExternal?s.coach:'';
+  document.getElementById('ep-client').value=s.client||'';
+  initObs('ep', s.observers||[]);
+  document.getElementById('ep-session-num').value=s.sessionNum||'';
+  document.getElementById('ep-transcript').value=s.transcript||'No';
+  document.getElementById('ep-status').value=s.status||'Booked';
+  document.getElementById('ep-save-btn').dataset.row=rowIndex;
+  document.getElementById('edit-p-modal').style.display='flex';
+}
+
+async function saveEditPractice(){
+  const rowIndex=parseInt(document.getElementById('ep-save-btn').dataset.row);
+  const session=practiceSessions.find(s=>s.rowIndex===rowIndex);
+  const date=document.getElementById('ep-date').value;
+  const slot=document.getElementById('ep-slot').value;
+  const coach=getCoachValue('ep-coach','ep-coach-other');  const client=document.getElementById('ep-client').value.trim();
+  const obs=getObsValue('ep');
+  const sessionNum=document.getElementById('ep-session-num').value;
+  const transcript=document.getElementById('ep-transcript').value;
+  const status=document.getElementById('ep-status').value;
+  if(!date||!slot||!coach||!client){showMsg('edit-p-msg','err','Date, slot, coach and client required.');return;}
+  const btn=document.getElementById('ep-save-btn');
+  btn.disabled=true;btn.textContent='Saving...';
+  const row=[date,slot,coach,client,obs,sessionNum,transcript,session?session.hudaApproved?'Approved':'':'',status];
+  await apiCall('action=edit&sheet=practice&row='+rowIndex+'&data='+encodeURIComponent(JSON.stringify(row)));
+  await loadAll();
+  document.getElementById('edit-p-modal').style.display='none';
+  btn.disabled=false;btn.textContent='Save changes';
+}
+
+// EDIT COACHING
+function openEditCoaching(rowIndex){
+  const s=coachingSessions.find(s=>s.rowIndex===rowIndex);
+  if(!s)return;
+  const sOpts=SLOTS.map(sl=>`<option value="${sl}" ${sl===s.slot?'selected':''}>${sl}</option>`).join('');
+  document.getElementById('ec-date').value=s.date;
+  document.getElementById('ec-slot').innerHTML=sOpts;
+  document.getElementById('ec-client-name').value=s.clientName||'';
+  document.getElementById('ec-client-phone').value=s.clientPhone||'';
+  document.getElementById('ec-client-email').value=s.clientEmail||'';
+  document.getElementById('ec-observer').value=s.observer||'';
+  document.getElementById('ec-status').value=s.status||'Booked';
+  document.getElementById('ec-save-btn').dataset.row=rowIndex;
+  document.getElementById('edit-c-modal').style.display='flex';
+}
+
+async function saveEditCoaching(){
+  const rowIndex=parseInt(document.getElementById('ec-save-btn').dataset.row);
+  const date=document.getElementById('ec-date').value;
+  const slot=document.getElementById('ec-slot').value;
+  const clientName=document.getElementById('ec-client-name').value.trim();
+  const clientPhone=document.getElementById('ec-client-phone').value.trim();
+  const clientEmail=document.getElementById('ec-client-email').value.trim();
+  const observer=document.getElementById('ec-observer').value.trim();
+  const status=document.getElementById('ec-status').value;
+  if(!date||!slot||!clientName){showMsg('edit-c-msg','err','Date, slot and client name required.');return;}
+  const btn=document.getElementById('ec-save-btn');
+  btn.disabled=true;btn.textContent='Saving...';
+  const row=[date,slot,currentMember,clientName,clientPhone,clientEmail,observer,status];
+  await apiCall('action=edit&sheet=coaching&row='+rowIndex+'&data='+encodeURIComponent(JSON.stringify(row)));
+  await loadAll();
+  document.getElementById('edit-c-modal').style.display='none';
+  btn.disabled=false;btn.textContent='Save changes';
+}
+
+// EDIT - Apps Script handler
+
+function switchNav(t){
+  const tabs=['journey','log','sessions','board'];
+  document.querySelectorAll('.nav-btn').forEach((el,i)=>el.classList.toggle('active',tabs[i]===t));
+  document.querySelectorAll('.screen').forEach(el=>el.classList.remove('active'));
+  document.getElementById('screen-'+t).classList.add('active');
+  renderScreen(t);
+}
+function switchLogTab(t){
+  document.getElementById('log-tab-p').classList.toggle('active',t==='p');
+  document.getElementById('log-tab-c').classList.toggle('active',t==='c');
+  document.getElementById('log-tab-bulk').classList.toggle('active',t==='bulk');
+  document.getElementById('log-p').style.display=t==='p'?'block':'none';
+  document.getElementById('log-c').style.display=t==='c'?'block':'none';
+  document.getElementById('log-c-bulk').style.display=t==='bulk'?'block':'none';
+}
+
+// BULK ADD
+async function submitBulk(){
+  const count=parseInt(document.getElementById('bulk-count').value);
+  const from=document.getElementById('bulk-from').value;
+  const to=document.getElementById('bulk-to').value;
+  const client=document.getElementById('bulk-client').value.trim()||'Various clients';
+  if(!count||count<1){showMsg('bulk-msg','err','Enter a valid number of sessions.');return;}
+  if(!from||!to){showMsg('bulk-msg','err','Select a date range.');return;}
+  if(new Date(from)>new Date(to)){showMsg('bulk-msg','err','From date must be before to date.');return;}
+  const btn=document.getElementById('bulk-submit-btn');
+  btn.disabled=true;btn.textContent='Adding '+count+' sessions...';
+  showMsg('bulk-msg','info','Saving to sheet — this may take a moment...');
+  // Spread sessions evenly across the date range
+  const fromD=new Date(from);
+  const toD=new Date(to);
+  const totalDays=Math.max(1,Math.round((toD-fromD)/(1000*60*60*24)));
+  const step=totalDays/count;
+  for(let i=0;i<count;i++){
+    const d=new Date(fromD);
+    d.setDate(fromD.getDate()+Math.round(i*step));
+    const dateStr=d.toISOString().split('T')[0];
+    const row=[dateStr,'4:00–5:00 PM',currentMember,client,'','','','Complete',new Date().toISOString()];
+    await apiCall('action=add&sheet=coaching&row='+encodeURIComponent(JSON.stringify(row)));
+  }
+  await loadAll();
+  showMsg('bulk-msg','ok',count+' sessions added successfully! ✓');
+  document.getElementById('bulk-count').value='';
+  document.getElementById('bulk-from').value='';
+  document.getElementById('bulk-to').value='';
+  btn.disabled=false;btn.textContent='Add sessions';
+}
+function switchSessTab(t){
+  document.getElementById('sess-tab-p').classList.toggle('active',t==='p');
+  document.getElementById('sess-tab-c').classList.toggle('active',t==='c');
+  document.getElementById('sess-p').style.display=t==='p'?'block':'none';
+  document.getElementById('sess-c').style.display=t==='c'?'block':'none';
+}
+function switchLB(t){
+  document.getElementById('lb-tab-m').classList.toggle('active',t==='m');
+  document.getElementById('lb-tab-a').classList.toggle('active',t==='a');
+  document.getElementById('lb-m').style.display=t==='m'?'block':'none';
+  document.getElementById('lb-a').style.display=t==='a'?'block':'none';
+}
+
+// TOGGLE OTHER FIELD
+function toggleOther(selectId, inputId) {
+  const val = document.getElementById(selectId).value;
+  document.getElementById(inputId).style.display = val === 'Other' ? 'block' : 'none';
+}
+
+function getCoachValue(selectId, inputId) {
+  const val = document.getElementById(selectId).value;
+  if (val === 'Other') return document.getElementById(inputId).value.trim();
+  return val;
+}
+
+// SEARCHABLE OBSERVER COMPONENT
+const obsState = {}; // stores selected observers per prefix
+
+function initObs(prefix, preselected=[]) {
+  obsState[prefix] = [...preselected];
+  renderObsTags(prefix);
+  renderObsDropdown(prefix, '');
+}
+
+function renderObsTags(prefix) {
+  const container = document.getElementById(prefix+'-obs-tags');
+  const input = document.getElementById(prefix+'-obs-input');
+  // Remove old tags
+  container.querySelectorAll('.obs-tag').forEach(t=>t.remove());
+  // Add tags before input
+  obsState[prefix].forEach(name => {
+    const tag = document.createElement('div');
+    tag.className = 'obs-tag';
+    tag.innerHTML = `${name} <span class="obs-tag-remove" onclick="removeObs('${prefix}','${name}')">×</span>`;
+    container.insertBefore(tag, input);
+  });
+}
+
+function renderObsDropdown(prefix, query) {
+  const dropdown = document.getElementById(prefix+'-obs-dropdown');
+  const q = query.toLowerCase().trim();
+  const filtered = MEMBERS.filter(m => m.toLowerCase().includes(q));
+  const items = filtered.map(m => {
+    const isSelected = obsState[prefix].includes(m);
+    if (isSelected) return `<div class="obs-option selected">${m} (added)</div>`;
+    return `<div class="obs-option" onclick="addObs('${prefix}','${m}')">${m}</div>`;
+  });
+  if (q && !MEMBERS.some(m=>m.toLowerCase()===q)) {
+    items.push(`<div class="obs-option" onclick="addObs('${prefix}','${query.trim()}')">Add "${query.trim()}"</div>`);
+  }
+  dropdown.innerHTML = items.join('');
+}
+
+function filterObs(prefix) {
+  const q = document.getElementById(prefix+'-obs-input').value;
+  renderObsDropdown(prefix, q);
+  openObsDropdown(prefix);
+}
+
+function openObsDropdown(prefix) {
+  document.getElementById(prefix+'-obs-dropdown').classList.add('open');
+  // Close on outside click
+  setTimeout(() => {
+    document.addEventListener('click', function handler(e) {
+      if (!document.getElementById(prefix+'-obs-selector').contains(e.target)) {
+        document.getElementById(prefix+'-obs-dropdown').classList.remove('open');
+        document.removeEventListener('click', handler);
+      }
+    });
+  }, 0);
+}
+
+function focusObsInput(inputId) {
+  document.getElementById(inputId).focus();
+}
+
+function addObs(prefix, name) {
+  if (!name || obsState[prefix].includes(name)) return;
+  obsState[prefix].push(name);
+  renderObsTags(prefix);
+  renderObsDropdown(prefix, '');
+  document.getElementById(prefix+'-obs-input').value = '';
+  document.getElementById(prefix+'-obs-input').focus();
+}
+
+function removeObs(prefix, name) {
+  obsState[prefix] = obsState[prefix].filter(n=>n!==name);
+  renderObsTags(prefix);
+  renderObsDropdown(prefix, document.getElementById(prefix+'-obs-input').value);
+}
+
+function handleObsKey(e, prefix) {
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    const val = document.getElementById(prefix+'-obs-input').value.trim();
+    if (val) addObs(prefix, val);
+  }
+  if (e.key === 'Backspace' && !document.getElementById(prefix+'-obs-input').value && obsState[prefix].length) {
+    obsState[prefix].pop();
+    renderObsTags(prefix);
+  }
+}
+
+function getObsValue(prefix) {
+  return obsState[prefix].join(', ');
+}
+
+// JOIN AS OBSERVER
+async function joinAsObserver(rowIndex) {
+  const s = practiceSessions.find(s => s.rowIndex === rowIndex);
+  if (!s) return;
+  if (s.observers.includes(currentMember)) {
+    alert('You are already an observer in this session.');
+    return;
+  }
+  if (s.coach === currentMember || s.client === currentMember) {
+    alert('You are already in this session as ' + (s.coach === currentMember ? 'coach' : 'client') + '.');
+    return;
+  }
+  const newObservers = [...s.observers, currentMember].join(', ');
+  showSaving(true);
+  const row = [s.date, s.slot, s.coach, s.client, newObservers, s.sessionNum, s.transcript, s.hudaApproved ? 'Approved' : '', s.status];
+  await apiCall('action=edit&sheet=practice&row=' + rowIndex + '&data=' + encodeURIComponent(JSON.stringify(row)));
+  await loadAll();
+  showSaving(false);
+}
+
+// FORMS
+function buildForms(){
+  const mOpts='<option value="">Select</option>'+MEMBERS.map(m=>`<option value="${m}">${m}</option>`).join('')+'<option value="Other">Other (external coach)</option>';
+  const sOpts='<option value="">Select slot</option>'+SLOTS.map(s=>`<option value="${s}">${s}</option>`).join('');
+  document.getElementById('pf-coach').innerHTML=mOpts;
+  document.getElementById('pf-slot').innerHTML=sOpts;
+  document.getElementById('cf-slot').innerHTML=sOpts;
+  initObs('pf', []);
+  const today=localToday();
+  document.getElementById('pf-date').value=today;
+  document.getElementById('cf-date').value=today;
+  document.getElementById('pf-coach').value=currentMember;
+  document.getElementById('pf-session-num').addEventListener('change',function(){
+    document.getElementById('pf-transcript-group').style.display=this.value==='4'?'flex':'none';
+  });
+}
+
+// LOGIN
+function loginMsg(t,err){const el=document.getElementById('login-msg');el.textContent=t;el.style.color=err?'#B91C1C':'var(--text2)';}
+function resetLogin(){
+  ['login-code','login-verify','login-back'].forEach(id=>document.getElementById(id).style.display='none');
+  ['login-email','login-send'].forEach(id=>document.getElementById(id).style.display='');
+  document.getElementById('login-code').value='';loginMsg('');
+}
+async function requestCode(){
+  const email=document.getElementById('login-email').value.trim();
+  if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)){loginMsg('Please enter a valid email.',true);return;}
+  const btn=document.getElementById('login-send');btn.disabled=true;btn.textContent='Sending...';
+  try{await fetch(API+'?action=requestcode&email='+encodeURIComponent(email));}catch(e){}
+  btn.disabled=false;btn.textContent='Email me a code';
+  ['login-email','login-send'].forEach(id=>document.getElementById(id).style.display='none');
+  ['login-code','login-verify','login-back'].forEach(id=>document.getElementById(id).style.display='');
+  loginMsg('If '+email+' is registered, a code is on its way. Check spam too.');
+  document.getElementById('login-code').focus();
+}
+async function verifyCode(){
+  const email=document.getElementById('login-email').value.trim();
+  const code=document.getElementById('login-code').value.trim();
+  if(!/^\d{6}$/.test(code)){loginMsg('The code has 6 digits.',true);return;}
+  const btn=document.getElementById('login-verify');btn.disabled=true;btn.textContent='Checking...';
+  let r=null;
+  try{r=await fetch(API+'?action=verifycode&email='+encodeURIComponent(email)+'&code='+encodeURIComponent(code)).then(x=>x.json());}catch(e){}
+  btn.disabled=false;btn.textContent='Sign in';
+  if(!r){loginMsg('Connection problem. Please try again.',true);return;}
+  if(r.status==='expired'){loginMsg('This code expired. Use a different email or request a new one.',true);return;}
+  if(r.status!=='ok'){loginMsg('That code is not right. Please try again.',true);return;}
+  TOKEN=r.token;try{localStorage.setItem(TOKEN_KEY,TOKEN);}catch(e){}
+  resetLogin();
+  selectMember(r.name,r.role);
+}
+async function signOut(tellServer){
+  if(tellServer&&TOKEN){try{await fetch(API+'?action=logout'+tok());}catch(e){}}
+  TOKEN=null;try{localStorage.removeItem(TOKEN_KEY);}catch(e){}
+  switchMember();
+}
+async function startApp(){
+  if(!TOKEN)return;
+  loginMsg('Signing you in...');
+  let r=null;
+  try{r=await fetch(API+'?action=whoami'+tok()).then(x=>x.json());}catch(e){}
+  if(r&&r.status==='ok'){loginMsg('');selectMember(r.name,r.role);}
+  else if(r&&r.status==='unauthorized'){loginMsg('');signOut();}
+  else loginMsg('Connection problem. Refresh to try again.',true);
+}
+document.getElementById('login-email').addEventListener('keydown',e=>{if(e.key==='Enter')requestCode();});
+document.getElementById('login-code').addEventListener('keydown',e=>{if(e.key==='Enter')verifyCode();});
+startApp();
+</script>
+</body>
+</html>
