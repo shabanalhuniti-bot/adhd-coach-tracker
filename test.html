@@ -195,7 +195,7 @@ select:focus,input:focus{outline:none;border-color:var(--accent);}
       <div class="top-avatar" id="top-avatar"></div>
       <div><div class="top-name" id="top-name"></div><div class="top-stage" id="top-stage"></div></div>
     </div>
-    <div style="display:flex;gap:6px"><button class="switch-btn" id="admin-btn" style="display:none" onclick="openAdmin()">Admin</button><button class="switch-btn" onclick="signOut(true)">Sign out</button></div>
+    <div style="display:flex;gap:6px"><button class="switch-btn" id="avail-btn" style="display:none" onclick="openAvail()">Availability</button><button class="switch-btn" id="admin-btn" style="display:none" onclick="openAdmin()">Admin</button><button class="switch-btn" onclick="signOut(true)">Sign out</button></div>
   </div>
   <div class="sync-row" onclick="loadAll()">
     <div class="sync-dot" id="sync-dot"></div><span id="sync-text">Syncing...</span>
@@ -1427,7 +1427,7 @@ async function verifyCode(){
 }
 async function signOut(tellServer){
   if(tellServer&&TOKEN){try{await fetch(API+'?action=logout'+tok());}catch(e){}}
-  TOKEN=null;IS_ADMIN=false;showAdminBtn();closeAdmin();try{localStorage.removeItem(TOKEN_KEY);}catch(e){}
+  TOKEN=null;IS_ADMIN=false;showAdminBtn();closeAdmin();try{closeAvail();}catch(e){}try{localStorage.removeItem(TOKEN_KEY);}catch(e){}
   switchMember();
 }
 async function startApp(){
@@ -1464,6 +1464,15 @@ startApp();
         <button id="adm-cancel" onclick="adminResetForm()" style="display:none;padding:9px 16px;border:1px solid var(--border2);border-radius:10px;background:none;cursor:pointer">Cancel edit</button>
       </div>
     </div>
+    <div style="border:1px solid var(--border2);border-radius:12px;padding:12px;margin-bottom:16px">
+      <div style="font-weight:600;margin-bottom:4px">Weekly scheduler</div>
+      <div style="font-size:13px;color:var(--text2);margin-bottom:8px">Runs by itself every Thursday at 8 PM for the next Saturday–Friday. You can preview it any time, or run it now.</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="switch-btn" onclick="schedPreview()">Preview next week</button>
+        <button class="switch-btn" id="sched-run" style="display:none;color:#fff;background:var(--accent);border-color:var(--accent)" onclick="schedRun()">Publish and email everyone</button>
+      </div>
+      <div id="sched-out" style="font-size:13px;margin-top:10px"></div>
+    </div>
     <div style="display:flex;gap:8px;align-items:center;margin-bottom:8px;flex-wrap:wrap">
       <span style="font-size:13px;color:var(--text2)">Selected:</span>
       <input id="adm-bulk-cohort" placeholder="Cohort" class="adm-in" style="width:140px" list="adm-cohorts">
@@ -1478,7 +1487,7 @@ startApp();
 .adm-tag{font-size:11px;padding:2px 8px;border-radius:10px;background:var(--accent-bg,#EBF0FD);color:var(--accent,#2D5BE3)}</style>
 <script>
 let ADM=[],ADM_EDIT=0,ADM_CONFIRM=0;
-function showAdminBtn(){const b=document.getElementById('admin-btn');if(b)b.style.display=IS_ADMIN?'':'none';}
+function showAdminBtn(){const b=document.getElementById('admin-btn');if(b)b.style.display=IS_ADMIN?'':'none';const a=document.getElementById('avail-btn');if(a)a.style.display=(TOKEN&&currentRole!=='DHS')?'':'none';}
 function admMsg(t,err){const el=document.getElementById('admin-msg');el.textContent=t||'';el.style.color=err?'#B91C1C':'#1A7F4B';}
 function closeAdmin(){const p=document.getElementById('admin-panel');if(p)p.style.display='none';}
 async function admCall(q){try{const r=await fetch(API+'?'+q+tok()).then(x=>x.json());if(r&&r.status==='unauthorized'){signOut();return null;}return r;}catch(e){return null;}}
@@ -1542,6 +1551,63 @@ async function adminBulkCohort(){
 function rebuildMemberDropdowns(){
   const mOpts='<option value="">Select</option>'+MEMBERS.map(m=>`<option value="${m}">${m}</option>`).join('')+'<option value="Other">Other (external coach)</option>';
   const sel=document.getElementById('pf-coach');if(!sel)return;const keep=sel.value;sel.innerHTML=mOpts;sel.value=keep||currentMember;
+}
+</script>
+<div id="avail-panel" style="display:none;position:fixed;inset:0;background:var(--bg,#fff);z-index:200;overflow:auto">
+  <div style="max-width:560px;margin:0 auto;padding:16px">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+      <div style="font-size:18px;font-weight:700">My availability</div>
+      <button class="switch-btn" onclick="closeAvail()">Close</button>
+    </div>
+    <div style="font-size:13px;color:var(--text2);margin-bottom:12px">Tick every time you can practise each week. Every Thursday evening the tracker plans next week’s sessions from this and emails you. The more you tick, the faster you finish.</div>
+    <div id="avail-grid"></div>
+    <button onclick="saveAvail()" id="avail-save" style="margin-top:14px;width:100%;padding:12px;border:none;border-radius:10px;background:var(--accent);color:#fff;font-size:15px;font-weight:600;cursor:pointer">Save</button>
+    <div id="avail-msg" style="font-size:13px;text-align:center;margin-top:8px;min-height:18px"></div>
+  </div>
+</div>
+<style>.av-t{width:100%;border-collapse:collapse;font-size:14px}.av-t th,.av-t td{padding:8px 4px;text-align:center;border-bottom:1px solid var(--border2)}
+.av-t td:first-child,.av-t th:first-child{text-align:left;font-weight:600}.av-t input{width:20px;height:20px;cursor:pointer}</style>
+<script>
+const AV_DAYS=[['Sat','Saturday'],['Sun','Sunday'],['Mon','Monday'],['Tue','Tuesday'],['Wed','Wednesday'],['Thu','Thursday'],['Fri','Friday']];
+const AV_SLOTS=['5:00–6:00 PM','6:00–7:00 PM','7:00–8:00 PM'];
+function closeAvail(){const p=document.getElementById('avail-panel');if(p)p.style.display='none';}
+function avMsg(t,err){const el=document.getElementById('avail-msg');el.textContent=t||'';el.style.color=err?'#B91C1C':'#1A7F4B';}
+async function openAvail(){
+  document.getElementById('avail-panel').style.display='block';avMsg('Loading...');
+  const r=await admCall('action=getavailability');const av=(r&&r.availability)||{};
+  document.getElementById('avail-grid').innerHTML='<table class="av-t"><tr><th></th>'+AV_SLOTS.map(x=>`<th>${x.replace(':00','').replace(':00','')}</th>`).join('')+'</tr>'+
+    AV_DAYS.map(([k,l])=>`<tr><td>${l}</td>`+AV_SLOTS.map(sl=>`<td><input type="checkbox" class="av-c" data-d="${k}" data-s="${sl}" ${(av[k]||[]).includes(sl)?'checked':''}></td>`).join('')+'</tr>').join('')+'</table>';
+  avMsg(r?'':'Could not load. Try again.',!r);
+}
+async function saveAvail(){
+  const av={};document.querySelectorAll('.av-c:checked').forEach(c=>{(av[c.dataset.d]=av[c.dataset.d]||[]).push(c.dataset.s);});
+  const btn=document.getElementById('avail-save');btn.disabled=true;
+  const r=await admCall('action=setavailability&availability='+encodeURIComponent(JSON.stringify(av)));btn.disabled=false;
+  if(!r||r.status!=='ok'){avMsg('Could not save. Try again.',true);return;}
+  const n=Object.values(av).reduce((a,b)=>a+b.length,0);
+  avMsg(n?`Saved: ${n} time${n>1?'s':''} a week.`:'Saved. You have no times ticked, so you won’t be scheduled.');
+}
+function schedHtml(p){
+  const rows=p.sessions.map(s=>`<tr><td>${s.day} ${s.date.slice(5)}</td><td>${esc(s.slot)}</td><td><b>${esc(s.coach)}</b></td><td>${esc(s.client)}</td><td>${esc(s.observer)}</td></tr>`).join('');
+  const line=(label,arr)=>arr&&arr.length?`<div style="margin-top:6px"><b>${label}:</b> ${arr.map(esc).join(', ')}</div>`:'';
+  return `<div><b>${p.sessions.length} sessions</b>, ${p.weekStart} to ${p.weekEnd}</div>`+
+    (rows?`<table class="av-t" style="margin-top:6px"><tr><th>Day</th><th>Time</th><th>Coach</th><th>Client</th><th>Observer</th></tr>${rows}</table>`:'')+
+    line('Not placed this week',p.notPlaced)+line('No availability yet',p.noAvailability)+line('Finished all 9',p.finished);
+}
+async function schedPreview(){
+  const out=document.getElementById('sched-out');out.textContent='Planning...';
+  const r=await admCall('action=schedulepreview');
+  if(!r||r.status!=='ok'){out.textContent='Could not plan. Try again.';return;}
+  out.innerHTML=schedHtml(r);document.getElementById('sched-run').style.display=r.sessions.length?'':'none';
+}
+async function schedRun(){
+  const b=document.getElementById('sched-run');
+  if(b.dataset.sure!=='1'){b.dataset.sure='1';b.textContent='Sure? This adds the sessions and emails everyone';return;}
+  b.dataset.sure='';b.disabled=true;b.textContent='Publishing...';
+  const r=await admCall('action=schedulerun');b.disabled=false;b.textContent='Publish and email everyone';b.style.display='none';
+  const out=document.getElementById('sched-out');
+  if(!r||r.status!=='ok'){out.textContent='Something went wrong. Check the Sessions tab before trying again.';return;}
+  out.innerHTML='<div style="color:#1A7F4B;font-weight:600">Published. '+r.emailsSent+' emails sent.</div>'+schedHtml(r);loadAll();
 }
 </script>
 </body>
