@@ -176,8 +176,16 @@ select:focus,input:focus{outline:none;border-color:var(--accent);}
 
 <div id="select-screen" class="select-screen">
   <div class="select-logo">ADHD Coach <span>Journey</span></div>
-  <div class="select-sub">Who are you? 👇</div>
-  <div class="member-select-grid" id="member-select-grid"></div>
+  <div class="select-sub" id="login-sub">Sign in with your email 👇</div>
+  <div id="login-box" style="width:100%;max-width:340px;display:flex;flex-direction:column;gap:10px;margin-top:8px">
+    <input id="login-email" type="email" autocomplete="email" placeholder="Your email" style="padding:12px 14px;border:1px solid var(--border2);border-radius:10px;font-size:16px">
+    <button id="login-send" onclick="requestCode()" style="padding:12px;border:none;border-radius:10px;background:var(--accent);color:#fff;font-size:16px;font-weight:600;cursor:pointer">Email me a code</button>
+    <input id="login-code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="6-digit code" style="display:none;padding:12px 14px;border:1px solid var(--border2);border-radius:10px;font-size:20px;letter-spacing:6px;text-align:center">
+    <button id="login-verify" onclick="verifyCode()" style="display:none;padding:12px;border:none;border-radius:10px;background:var(--accent);color:#fff;font-size:16px;font-weight:600;cursor:pointer">Sign in</button>
+    <button id="login-back" onclick="resetLogin()" style="display:none;background:none;border:none;color:var(--text3);font-size:13px;cursor:pointer">Use a different email</button>
+    <div id="login-msg" style="font-size:13px;color:var(--text2);text-align:center;min-height:18px"></div>
+  </div>
+  <div class="member-select-grid" id="member-select-grid" style="display:none"></div>
 </div>
 
 <div id="main-app" style="display:none">
@@ -187,7 +195,7 @@ select:focus,input:focus{outline:none;border-color:var(--accent);}
       <div class="top-avatar" id="top-avatar"></div>
       <div><div class="top-name" id="top-name"></div><div class="top-stage" id="top-stage"></div></div>
     </div>
-    <button class="switch-btn" onclick="switchMember()">Switch</button>
+    <button class="switch-btn" onclick="signOut(true)">Sign out</button>
   </div>
   <div class="sync-row" onclick="loadAll()">
     <div class="sync-dot" id="sync-dot"></div><span id="sync-text">Syncing...</span>
@@ -400,6 +408,10 @@ select:focus,input:focus{outline:none;border-color:var(--accent);}
 
 <script>
 const API='https://script.google.com/macros/s/AKfycbzr966MiUHn7rxQPor1wPCYSh3aY-VvfCTEnM8zW4r4vtq64q5E_WJ20HFpYnFmFvyF/exec';
+const TOKEN_KEY='act_token'+(API.length%97);
+let TOKEN=null;try{TOKEN=localStorage.getItem(TOKEN_KEY);}catch(e){}
+function tok(){return '&token='+encodeURIComponent(TOKEN||'');}
+function localToday(){const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
 const MEMBERS=['Reem','Amani','Eman','Lina','Rayah','Sarah Ayouni','Maymouna','Shaban','Sarah Abbas','Mirna Kassis'];
 const SLOTS=['3:00–4:00 PM','4:00–5:00 PM','5:00–6:00 PM','6:00–7:00 PM','7:00–8:00 PM','8:00–9:00 PM'];
 const COLORS=[['#EBF0FD','#2D5BE3'],['#E6F5EE','#1A7F4B'],['#FEF3E2','#92530A'],['#FEE2E2','#B91C1C'],['#F3E8FF','#7C3AED'],['#E0F2FE','#0369A1'],['#FFF7ED','#C2410C'],['#F0FDF4','#166534'],['#FDF2F8','#9D174D'],['#ECFDF5','#065F46'],['#FFF1F2','#BE123C']];
@@ -445,23 +457,24 @@ function showMsg(id,type,text){const el=document.getElementById(id);el.className
 
 // API CALL — for writes (no-cors, can't read response)
 async function apiCall(params){
-  const url=API+'?'+params;
+  const url=API+'?'+params+tok();
   try{await fetch(url,{mode:'no-cors'});}catch(e){}
   await new Promise(r=>setTimeout(r,2000));
 }
 
 // API CALL WITH RESPONSE — for reads/checks where we need the result
 async function apiCallWithResponse(params){
-  const url=API+'?'+params;
-  try{const res=await fetch(url);return await res.json();}catch(e){return null;}
+  const url=API+'?'+params+tok();
+  try{const res=await fetch(url);const j=await res.json();if(j&&j.status==='unauthorized'){signOut();return null;}return j;}catch(e){return null;}
 }
 
 // LOAD DATA
 async function loadAll(){
   setSyncStatus(true,'Syncing...');
   try{
-    const res=await fetch(API+'?action=getall');
+    const res=await fetch(API+'?action=getall'+tok());
     const raw=await res.json();
+    if(raw&&raw.status==='unauthorized'){signOut();return;}
     // Practice: A=Date B=Slot C=Coach D=Client E=Observers F=Session# G=Transcript H=HudaApproved I=Status J=LoggedAt
     const pRaw=raw.practice||[];
     practiceSessions=pRaw.slice(1).filter(r=>r[0]).map((r,i)=>({
@@ -529,10 +542,10 @@ function buildMemberSelect(){
   }).join('');
 }
 
-function selectMember(name){
+function selectMember(name,role){
   currentMember=name;
   const me=membersData.find(m=>m.name===name);
-  currentRole=me?me.role:(name==='Dr. Huda'?'DHS':'Coach');
+  currentRole=role||(me?me.role:(name==='Dr. Huda'?'DHS':'Coach'));
   currentTrack=me?me.track:'LDPA';
   document.getElementById('select-screen').style.display='none';
   document.getElementById('main-app').style.display='block';
@@ -1367,7 +1380,7 @@ function buildForms(){
   document.getElementById('pf-slot').innerHTML=sOpts;
   document.getElementById('cf-slot').innerHTML=sOpts;
   initObs('pf', []);
-  const today=new Date().toISOString().split('T')[0];
+  const today=localToday();
   document.getElementById('pf-date').value=today;
   document.getElementById('cf-date').value=today;
   document.getElementById('pf-coach').value=currentMember;
@@ -1376,7 +1389,56 @@ function buildForms(){
   });
 }
 
-buildMemberSelect();
+// LOGIN
+function loginMsg(t,err){const el=document.getElementById('login-msg');el.textContent=t;el.style.color=err?'#B91C1C':'var(--text2)';}
+function resetLogin(){
+  ['login-code','login-verify','login-back'].forEach(id=>document.getElementById(id).style.display='none');
+  ['login-email','login-send'].forEach(id=>document.getElementById(id).style.display='');
+  document.getElementById('login-code').value='';loginMsg('');
+}
+async function requestCode(){
+  const email=document.getElementById('login-email').value.trim();
+  if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)){loginMsg('Please enter a valid email.',true);return;}
+  const btn=document.getElementById('login-send');btn.disabled=true;btn.textContent='Sending...';
+  try{await fetch(API+'?action=requestcode&email='+encodeURIComponent(email));}catch(e){}
+  btn.disabled=false;btn.textContent='Email me a code';
+  ['login-email','login-send'].forEach(id=>document.getElementById(id).style.display='none');
+  ['login-code','login-verify','login-back'].forEach(id=>document.getElementById(id).style.display='');
+  loginMsg('If '+email+' is registered, a code is on its way. Check spam too.');
+  document.getElementById('login-code').focus();
+}
+async function verifyCode(){
+  const email=document.getElementById('login-email').value.trim();
+  const code=document.getElementById('login-code').value.trim();
+  if(!/^\d{6}$/.test(code)){loginMsg('The code has 6 digits.',true);return;}
+  const btn=document.getElementById('login-verify');btn.disabled=true;btn.textContent='Checking...';
+  let r=null;
+  try{r=await fetch(API+'?action=verifycode&email='+encodeURIComponent(email)+'&code='+encodeURIComponent(code)).then(x=>x.json());}catch(e){}
+  btn.disabled=false;btn.textContent='Sign in';
+  if(!r){loginMsg('Connection problem. Please try again.',true);return;}
+  if(r.status==='expired'){loginMsg('This code expired. Use a different email or request a new one.',true);return;}
+  if(r.status!=='ok'){loginMsg('That code is not right. Please try again.',true);return;}
+  TOKEN=r.token;try{localStorage.setItem(TOKEN_KEY,TOKEN);}catch(e){}
+  resetLogin();
+  selectMember(r.name,r.role);
+}
+async function signOut(tellServer){
+  if(tellServer&&TOKEN){try{await fetch(API+'?action=logout'+tok());}catch(e){}}
+  TOKEN=null;try{localStorage.removeItem(TOKEN_KEY);}catch(e){}
+  switchMember();
+}
+async function startApp(){
+  if(!TOKEN)return;
+  loginMsg('Signing you in...');
+  let r=null;
+  try{r=await fetch(API+'?action=whoami'+tok()).then(x=>x.json());}catch(e){}
+  if(r&&r.status==='ok'){loginMsg('');selectMember(r.name,r.role);}
+  else if(r&&r.status==='unauthorized'){loginMsg('');signOut();}
+  else loginMsg('Connection problem. Refresh to try again.',true);
+}
+document.getElementById('login-email').addEventListener('keydown',e=>{if(e.key==='Enter')requestCode();});
+document.getElementById('login-code').addEventListener('keydown',e=>{if(e.key==='Enter')verifyCode();});
+startApp();
 </script>
 </body>
 </html>
