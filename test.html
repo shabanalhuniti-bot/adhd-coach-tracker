@@ -195,7 +195,7 @@ select:focus,input:focus{outline:none;border-color:var(--accent);}
       <div class="top-avatar" id="top-avatar"></div>
       <div><div class="top-name" id="top-name"></div><div class="top-stage" id="top-stage"></div></div>
     </div>
-    <button class="switch-btn" onclick="signOut(true)">Sign out</button>
+    <div style="display:flex;gap:6px"><button class="switch-btn" id="admin-btn" style="display:none" onclick="openAdmin()">Admin</button><button class="switch-btn" onclick="signOut(true)">Sign out</button></div>
   </div>
   <div class="sync-row" onclick="loadAll()">
     <div class="sync-dot" id="sync-dot"></div><span id="sync-text">Syncing...</span>
@@ -408,11 +408,12 @@ select:focus,input:focus{outline:none;border-color:var(--accent);}
 
 <script>
 const API='https://script.google.com/macros/s/AKfycbxUp7AWZsdF_GOz4ncipQP08YnnNEkB3FklqLel442-7wHpgpqJTgmGtZ-CUkv1R7SpPQ/exec';
-const TOKEN_KEY='act_token'+(API.length%97);
+const TOKEN_KEY='act_token_'+API.slice(-14,-5);
+let IS_ADMIN=false;
 let TOKEN=null;try{TOKEN=localStorage.getItem(TOKEN_KEY);}catch(e){}
 function tok(){return '&token='+encodeURIComponent(TOKEN||'');}
 function localToday(){const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
-const MEMBERS=['Reem','Amani','Eman','Lina','Rayah','Sarah Ayouni','Maymouna','Shaban','Sarah Abbas','Mirna Kassis'];
+let MEMBERS=['Reem','Amani','Eman','Lina','Rayah','Sarah Ayouni','Maymouna','Shaban','Sarah Abbas','Mirna Kassis'];
 const SLOTS=['3:00–4:00 PM','4:00–5:00 PM','5:00–6:00 PM','6:00–7:00 PM','7:00–8:00 PM','8:00–9:00 PM'];
 const COLORS=[['#EBF0FD','#2D5BE3'],['#E6F5EE','#1A7F4B'],['#FEF3E2','#92530A'],['#FEE2E2','#B91C1C'],['#F3E8FF','#7C3AED'],['#E0F2FE','#0369A1'],['#FFF7ED','#C2410C'],['#F0FDF4','#166534'],['#FDF2F8','#9D174D'],['#ECFDF5','#065F46'],['#FFF1F2','#BE123C']];
 const LEVELS=[
@@ -500,6 +501,8 @@ async function loadAll(){
     // Members: A=Name B=Track C=Role
     const mRaw=raw.members||[];
     membersData=mRaw.slice(1).filter(r=>r[0]).map(r=>({name:r[0],track:r[1]||'LDPA',role:r[2]||'Coach'}));
+    const newList=membersData.filter(m=>m.role!=='DHS'&&m.role!=='Reviewer').map(m=>m.name);
+    if(newList.length&&newList.join('|')!==MEMBERS.join('|')){MEMBERS=newList;if(currentMember)try{rebuildMemberDropdowns();}catch(e){}}
     // Checkpoints: A=Coach B=Checkpoint C=Transcript D=Report E=Status F=SubmittedDate G=ReviewedDate
     const cpRaw=raw.checkpoints||[];
     checkpointsData=cpRaw.slice(1).filter(r=>r[0]).map(r=>({coach:r[0],checkpoint:parseInt(r[1]),transcript:r[2]||'',report:r[3]||'',status:r[4]||'',submittedDate:r[5]||'',reviewedDate:r[6]||''}));
@@ -1420,11 +1423,11 @@ async function verifyCode(){
   if(r.status!=='ok'){loginMsg('That code is not right. Please try again.',true);return;}
   TOKEN=r.token;try{localStorage.setItem(TOKEN_KEY,TOKEN);}catch(e){}
   resetLogin();
-  selectMember(r.name,r.role);
+  IS_ADMIN=!!r.admin;selectMember(r.name,r.role);showAdminBtn();
 }
 async function signOut(tellServer){
   if(tellServer&&TOKEN){try{await fetch(API+'?action=logout'+tok());}catch(e){}}
-  TOKEN=null;try{localStorage.removeItem(TOKEN_KEY);}catch(e){}
+  TOKEN=null;IS_ADMIN=false;showAdminBtn();closeAdmin();try{localStorage.removeItem(TOKEN_KEY);}catch(e){}
   switchMember();
 }
 async function startApp(){
@@ -1432,13 +1435,114 @@ async function startApp(){
   loginMsg('Signing you in...');
   let r=null;
   try{r=await fetch(API+'?action=whoami'+tok()).then(x=>x.json());}catch(e){}
-  if(r&&r.status==='ok'){loginMsg('');selectMember(r.name,r.role);}
+  if(r&&r.status==='ok'){loginMsg('');IS_ADMIN=!!r.admin;selectMember(r.name,r.role);showAdminBtn();}
   else if(r&&r.status==='unauthorized'){loginMsg('');signOut();}
   else loginMsg('Connection problem. Refresh to try again.',true);
 }
 document.getElementById('login-email').addEventListener('keydown',e=>{if(e.key==='Enter')requestCode();});
 document.getElementById('login-code').addEventListener('keydown',e=>{if(e.key==='Enter')verifyCode();});
 startApp();
+</script>
+<div id="admin-panel" style="display:none;position:fixed;inset:0;background:var(--bg,#fff);z-index:200;overflow:auto">
+  <div style="max-width:720px;margin:0 auto;padding:16px">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+      <div style="font-size:18px;font-weight:700">Admin · Coaches</div>
+      <button class="switch-btn" onclick="closeAdmin()">Close</button>
+    </div>
+    <div id="admin-msg" style="font-size:13px;min-height:18px;margin-bottom:8px"></div>
+    <div style="border:1px solid var(--border2);border-radius:12px;padding:12px;margin-bottom:16px">
+      <div id="adm-form-title" style="font-weight:600;margin-bottom:8px">Add a coach</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+        <input id="adm-name" placeholder="Name (as shown in the tracker)" class="adm-in">
+        <input id="adm-email" type="email" placeholder="Email (for signing in)" class="adm-in">
+        <input id="adm-cohort" placeholder="Cohort, e.g. Cohort 2" class="adm-in" list="adm-cohorts">
+        <select id="adm-role" class="adm-in"><option value="Coach">Coach</option><option value="DHS">Reviewer (Dr. Huda, Nina)</option></select>
+      </div>
+      <datalist id="adm-cohorts"></datalist>
+      <div style="display:flex;gap:8px;margin-top:10px">
+        <button id="adm-save" onclick="adminSave()" style="padding:9px 16px;border:none;border-radius:10px;background:var(--accent);color:#fff;font-weight:600;cursor:pointer">Add coach</button>
+        <button id="adm-cancel" onclick="adminResetForm()" style="display:none;padding:9px 16px;border:1px solid var(--border2);border-radius:10px;background:none;cursor:pointer">Cancel edit</button>
+      </div>
+    </div>
+    <div style="display:flex;gap:8px;align-items:center;margin-bottom:8px;flex-wrap:wrap">
+      <span style="font-size:13px;color:var(--text2)">Selected:</span>
+      <input id="adm-bulk-cohort" placeholder="Cohort" class="adm-in" style="width:140px" list="adm-cohorts">
+      <button onclick="adminBulkCohort()" class="switch-btn">Set cohort for selected</button>
+    </div>
+    <div id="adm-list"></div>
+  </div>
+</div>
+<style>.adm-in{padding:9px 11px;border:1px solid var(--border2);border-radius:9px;font-size:14px;width:100%;box-sizing:border-box}
+.adm-row{display:flex;align-items:center;gap:10px;padding:10px 4px;border-top:1px solid var(--border2);font-size:14px}
+.adm-row .who{flex:1;min-width:0}.adm-row .who div{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.adm-tag{font-size:11px;padding:2px 8px;border-radius:10px;background:var(--accent-bg,#EBF0FD);color:var(--accent,#2D5BE3)}</style>
+<script>
+let ADM=[],ADM_EDIT=0,ADM_CONFIRM=0;
+function showAdminBtn(){const b=document.getElementById('admin-btn');if(b)b.style.display=IS_ADMIN?'':'none';}
+function admMsg(t,err){const el=document.getElementById('admin-msg');el.textContent=t||'';el.style.color=err?'#B91C1C':'#1A7F4B';}
+function closeAdmin(){const p=document.getElementById('admin-panel');if(p)p.style.display='none';}
+async function admCall(q){try{const r=await fetch(API+'?'+q+tok()).then(x=>x.json());if(r&&r.status==='unauthorized'){signOut();return null;}return r;}catch(e){return null;}}
+async function openAdmin(){document.getElementById('admin-panel').style.display='block';admMsg('Loading...');await adminLoad();admMsg('');}
+async function adminLoad(){
+  const r=await admCall('action=listmembers');
+  if(!r||r.status!=='ok'){admMsg('Could not load the list. Try again.',true);return;}
+  ADM=r.members;ADM_CONFIRM=0;renderAdmin();
+}
+function esc(t){return String(t||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function renderAdmin(){
+  const cohorts=[...new Set(ADM.map(m=>m.cohort).filter(Boolean))].sort();
+  document.getElementById('adm-cohorts').innerHTML=cohorts.map(c=>`<option value="${esc(c)}">`).join('');
+  const sorted=[...ADM].sort((a,b)=>String(a.cohort||'~').localeCompare(String(b.cohort||'~'))||String(a.name).localeCompare(String(b.name)));
+  document.getElementById('adm-list').innerHTML=`<div style="font-size:12px;color:var(--text3);margin-bottom:4px">${ADM.length} people</div>`+sorted.map(m=>`
+    <div class="adm-row">
+      <input type="checkbox" class="adm-chk" value="${m.row}">
+      <div class="who"><div><b>${esc(m.name)}</b> ${m.role==='DHS'?'<span class="adm-tag">Reviewer</span>':''}</div>
+      <div style="font-size:12px;color:var(--text2)">${esc(m.email)||'<span style="color:#B91C1C">no email: cannot sign in</span>'}</div></div>
+      <span class="adm-tag" style="background:#F3F4F6;color:#374151">${esc(m.cohort)||'No cohort'}</span>
+      <button class="switch-btn" onclick="adminEdit(${m.row})">Edit</button>
+      ${ADM_CONFIRM===m.row?`<button class="switch-btn" style="color:#fff;background:#B91C1C;border-color:#B91C1C" onclick="adminRemove(${m.row})">Yes, remove</button><button class="switch-btn" onclick="ADM_CONFIRM=0;renderAdmin()">No</button>`
+        :`<button class="switch-btn" onclick="ADM_CONFIRM=${m.row};renderAdmin()">Remove</button>`}
+    </div>`).join('');
+}
+function adminEdit(row){
+  const m=ADM.find(x=>x.row===row);if(!m)return;ADM_EDIT=row;
+  document.getElementById('adm-name').value=m.name||'';document.getElementById('adm-email').value=m.email||'';
+  document.getElementById('adm-cohort').value=m.cohort||'';document.getElementById('adm-role').value=m.role==='DHS'?'DHS':'Coach';
+  document.getElementById('adm-form-title').textContent='Edit '+m.name;document.getElementById('adm-save').textContent='Save changes';
+  document.getElementById('adm-cancel').style.display='';document.getElementById('admin-panel').scrollTop=0;
+}
+function adminResetForm(){
+  ADM_EDIT=0;['adm-name','adm-email','adm-cohort'].forEach(id=>document.getElementById(id).value='');document.getElementById('adm-role').value='Coach';
+  document.getElementById('adm-form-title').textContent='Add a coach';document.getElementById('adm-save').textContent='Add coach';document.getElementById('adm-cancel').style.display='none';
+}
+async function adminSave(){
+  const v=id=>encodeURIComponent(document.getElementById(id).value.trim());
+  const btn=document.getElementById('adm-save');btn.disabled=true;
+  const r=await admCall('action=savemember'+(ADM_EDIT?'&row='+ADM_EDIT:'')+'&name='+v('adm-name')+'&email='+v('adm-email')+'&cohort='+v('adm-cohort')+'&role='+v('adm-role'));
+  btn.disabled=false;
+  if(!r){admMsg('Connection problem. Try again.',true);return;}
+  if(r.status!=='ok'){admMsg(r.message||'Could not save.',true);return;}
+  admMsg(ADM_EDIT?'Saved.':'Added. They can sign in now with that email.');adminResetForm();await adminLoad();loadAll();
+}
+async function adminRemove(row){
+  const m=ADM.find(x=>x.row===row);
+  const r=await admCall('action=removemember&row='+row);
+  if(!r||r.status!=='ok'){admMsg((r&&r.message)||'Could not remove.',true);return;}
+  admMsg((m?m.name:'Coach')+' removed. Their past sessions stay in the history.');await adminLoad();loadAll();
+}
+async function adminBulkCohort(){
+  const rows=[...document.querySelectorAll('.adm-chk:checked')].map(c=>c.value);
+  const cohort=document.getElementById('adm-bulk-cohort').value.trim();
+  if(!rows.length){admMsg('Tick the coaches first.',true);return;}
+  if(!cohort){admMsg('Type the cohort name first.',true);return;}
+  const r=await admCall('action=setcohort&cohort='+encodeURIComponent(cohort)+'&rows='+encodeURIComponent(JSON.stringify(rows)));
+  if(!r||r.status!=='ok'){admMsg('Could not update.',true);return;}
+  admMsg(rows.length+' set to '+cohort+'.');await adminLoad();
+}
+function rebuildMemberDropdowns(){
+  const mOpts='<option value="">Select</option>'+MEMBERS.map(m=>`<option value="${m}">${m}</option>`).join('')+'<option value="Other">Other (external coach)</option>';
+  const sel=document.getElementById('pf-coach');if(!sel)return;const keep=sel.value;sel.innerHTML=mOpts;sel.value=keep||currentMember;
+}
 </script>
 </body>
 </html>
