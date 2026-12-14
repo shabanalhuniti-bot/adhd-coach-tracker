@@ -445,6 +445,7 @@ let currentTrack='LDPA';
 let membersData=[];
 let checkpointsData=[];
 let milestonesData=[];
+let REVIEW_MODE=false;
 let MS_PLAN=[{n:1,at:10,phase:'LDPA phase 1'},{n:2,at:25,phase:'LDPA phase 2'},{n:3,at:50,phase:'LDPA phase 3'},{n:4,at:60,phase:'ICF phase 1'},{n:5,at:75,phase:'ICF phase 2'},{n:6,at:100,phase:'ICF phase 3'}];
 let practiceSessions=[],coachingSessions=[];
 let pendingDelete=null;
@@ -642,7 +643,7 @@ function updateTopStage(){
 
 // JOURNEY
 function renderJourney(){
-  if(currentRole==='DHS'){renderDHSDashboard();return;}
+  if(currentRole==='DHS'||REVIEW_MODE){renderDHSDashboard();return;}
   const stats=getMemberStats(currentMember);
   const stage=getStage(stats);
   const level=getLevel(stats.completedCoaching);
@@ -790,16 +791,16 @@ function viewReport(checkpoint){
 function renderDHSDashboard(){
   const coaches=membersData.filter(m=>m.role!=='DHS'&&m.role!=='Reviewer');
   const pending=milestonesData.filter(m=>m.status==='Submitted');
-  let html='<div class="hero-label">Reviewer dashboard</div>';
+  let html='<div class="hero-label">Reviewer dashboard</div>'+(REVIEW_MODE?'<button class="switch-btn" style="background:#fff;margin-bottom:10px" onclick="REVIEW_MODE=false;renderJourney()">← Back to my journey</button>':'');
   html+=`<div style="font-size:12px;color:var(--text2);margin-bottom:1rem;">${coaches.length} coaches · ${pending.length} milestone${pending.length===1?'':'s'} waiting for review</div>`;
   if(pending.length){
     html+='<div style="font-size:13px;font-weight:600;margin-bottom:8px;">📝 Waiting for your review</div>';
     pending.forEach(m=>{
       const plan=MS_PLAN.find(p=>p.n===m.n)||{};
       html+=`<div class="stage-card active-stage" style="margin-bottom:8px;padding:12px;">
-        <div style="font-weight:600;font-size:14px;">${esc(m.coach)} · ${plan.phase||''} (session ${m.at})</div>
+        <div style="font-weight:600;font-size:14px;color:var(--text)">${esc(m.coach)} · ${plan.phase||''} (session ${m.at})</div>
         <div style="font-size:11px;color:var(--text2);margin:4px 0;">Submitted ${fmtDate(m.submittedAt)}</div>
-        ${m.note?`<div style="font-size:12px;background:var(--surface2);padding:8px;border-radius:8px;margin:6px 0;white-space:pre-wrap">${esc(m.note)}</div>`:''}
+        ${m.note?`<div style="font-size:12px;color:var(--text);background:var(--surface2);padding:8px;border-radius:8px;margin:6px 0;white-space:pre-wrap">${esc(m.note)}</div>`:''}
         ${m.kind==='link'?`<a href="${esc(m.link)}" target="_blank" rel="noopener" class="switch-btn" style="display:inline-block;text-decoration:none">Open video link</a>`
           :`<button class="switch-btn" onclick="openFile('${m.fileId}')">Open transcript (${esc(m.fileName)})</button>`}
         <button onclick="openMsReview('${esc(m.coach)}',${m.n})" style="margin-left:6px;font-size:12px;padding:7px 12px;background:var(--green);color:#fff;border:none;border-radius:8px;cursor:pointer">Review</button>
@@ -812,7 +813,7 @@ function renderDHSDashboard(){
     const last=st.myMs.filter(m=>m.status==='Approved').map(m=>m.n).sort((a,b)=>b-a)[0]||0;
     const where=!st.practiceDone?'Practice':st.ldpaDone?'ICF':'LDPA';
     html+=`<div style="background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);margin-bottom:6px;padding:10px 14px;">
-      <div style="font-weight:600;font-size:14px;">${esc(c.name)}</div>
+      <div style="font-weight:600;font-size:14px;color:var(--text)">${esc(c.name)}</div>
       <div style="font-size:11px;color:var(--text2);">${where} · ${st.completedCoaching} coaching sessions · ${last}/6 milestones approved</div></div>`;
   });
   document.getElementById('journey-hero').innerHTML=html;
@@ -1464,7 +1465,7 @@ startApp();
 <div id="admin-panel" style="display:none;position:fixed;inset:0;background:var(--bg,#fff);z-index:200;overflow:auto">
   <div style="max-width:720px;margin:0 auto;padding:16px">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
-      <div style="font-size:18px;font-weight:700">Admin · Coaches</div>
+      <div style="font-size:18px;font-weight:700">Admin · Coaches <button class="switch-btn" style="margin-left:8px" onclick="closeAdmin();REVIEW_MODE=true;switchNav('journey');renderJourney()">Open reviews</button></div>
       <button class="switch-btn" onclick="closeAdmin()">Close</button>
     </div>
     <div id="admin-msg" style="font-size:13px;min-height:18px;margin-bottom:8px"></div>
