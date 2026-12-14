@@ -886,6 +886,226 @@ async function sendReview(coach,n){
   closeMs();await loadAll();
 }
 
+function renderSessions(){
+  const myP=practiceSessions.filter(s=>s.coach===currentMember||s.client===currentMember||s.observers.includes(currentMember));
+  const myC=coachingSessions.filter(s=>s.coach===currentMember);
+
+  document.getElementById('sess-p').innerHTML=myP.length?[...myP].reverse().map(s=>{
+    const myRole=s.coach===currentMember?'coach':s.client===currentMember?'client':'observer';
+    return`<div class="session-item">
+      <div class="session-item-top">
+        <span class="session-item-date">${fmtDate(s.date)} · ${s.slot}</span>
+        <span class="srb ${myRole==='coach'?'srb-coach':myRole==='client'?'srb-client':'srb-obs'}">${myRole}</span>
+      </div>
+      <div class="session-badges">
+        <span class="srb srb-coach">${s.coach||'—'}</span>
+        <span class="srb srb-client">${s.client||'—'}</span>
+        ${s.sessionNum?`<span class="srb srb-session">Session ${s.sessionNum}</span>`:''}
+        <span class="srb ${s.status==='Complete'?'srb-complete':'srb-booked'}">${s.status}</span>
+      </div>
+      <div class="session-actions">
+        ${s.status!=='Complete'?`<button class="sa-btn sa-mark" onclick="markComplete('practice',${s.rowIndex})">Mark complete</button>`:''}
+        ${!s.observers.includes(currentMember)&&s.coach!==currentMember&&s.client!==currentMember?`<button class="sa-btn" style="background:var(--purple-bg);color:var(--purple)" onclick="joinAsObserver(${s.rowIndex})">Join as observer</button>`:''}
+        <button class="sa-btn" style="background:var(--accent-bg);color:var(--accent)" onclick="openEditPractice(${s.rowIndex})">Edit</button>
+        <button class="sa-btn sa-del" onclick="askDelete('practice',${s.rowIndex})">Delete</button>
+      </div>
+    </div>`;
+  }).join(''):'<div class="empty-state">No practice sessions yet</div>';
+
+  document.getElementById('sess-c').innerHTML=myC.length?[...myC].reverse().map(s=>`
+    <div class="session-item">
+      <div class="session-item-top">
+        <span class="session-item-date">${fmtDate(s.date)} · ${s.slot}</span>
+        <span class="srb ${s.status==='Complete'?'srb-complete':'srb-booked'}">${s.status}</span>
+      </div>
+      <div class="session-badges">
+        <span class="srb srb-client">${s.clientName||'—'}</span>
+        ${s.clientPhone?`<span class="srb" style="background:var(--surface2);color:var(--text2)">${s.clientPhone}</span>`:''}
+        ${s.observer?`<span class="srb srb-obs">👁 ${s.observer}</span>`:''}
+      </div>
+      <div class="session-actions">
+        ${s.status!=='Complete'?`<button class="sa-btn sa-mark" onclick="markComplete('coaching',${s.rowIndex})">Mark complete</button>`:''}
+        <button class="sa-btn" style="background:var(--accent-bg);color:var(--accent)" onclick="openEditCoaching(${s.rowIndex})">Edit</button>
+        <button class="sa-btn sa-del" onclick="askDelete('coaching',${s.rowIndex})">Delete</button>
+      </div>
+    </div>`).join(''):'<div class="empty-state">No coaching sessions yet</div>';
+}
+
+// LEADERBOARD
+// TROPHIES — auto-calculated from session data
+function getMonthlyTrophies(){
+  const allSessions=[...practiceSessions,...coachingSessions].filter(s=>s.status==='Complete');
+  const months=new Map();
+  allSessions.forEach(s=>{
+    const d=new Date(s.date);
+    if(isNaN(d))return;
+    const key=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');
+    if(!months.has(key))months.set(key,[]);
+    months.get(key).push(s);
+  });
+  const now=new Date();
+  const currentKey=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0');
+  const trophies={};
+  MEMBERS.forEach(m=>{trophies[m]=[];});
+  const sortedMonths=[...months.keys()].sort();
+  sortedMonths.forEach(key=>{
+    if(key===currentKey)return;
+    const sessions=months.get(key);
+    const counts=MEMBERS.map(m=>({name:m,count:sessions.filter(s=>s.coach===m).length})).filter(x=>x.count>0).sort((a,b)=>b.count-a.count);
+    if(!counts.length)return;
+    const [y,mo]=key.split('-');
+    const label=new Date(parseInt(y),parseInt(mo)-1).toLocaleDateString('en-GB',{month:'short',year:'numeric'});
+    if(counts[0])trophies[counts[0].name].push({month:label,rank:1,emoji:'🥇'});
+    if(counts[1]&&counts[1].count>0)trophies[counts[1].name].push({month:label,rank:2,emoji:'🥈'});
+    if(counts[2]&&counts[2].count>0)trophies[counts[2].name].push({month:label,rank:3,emoji:'🥉'});
+  });
+  return trophies;
+}
+
+function getPodiumStreak(trophyList){
+  if(!trophyList.length)return 0;
+  let streak=0;
+  const now=new Date();
+  let checkDate=new Date(now.getFullYear(),now.getMonth()-1,1);
+  for(let i=0;i<24;i++){
+    const label=checkDate.toLocaleDateString('en-GB',{month:'short',year:'numeric'});
+    if(trophyList.some(t=>t.month===label))streak++;
+    else break;
+    checkDate.setMonth(checkDate.getMonth()-1);
+  }
+  return streak;
+}
+
+function getStreakBadge(streak){
+  if(streak>=6)return'💎';
+  if(streak>=3)return'⚡';
+  if(streak>=2)return'🔥';
+  return'';
+}
+
+function renderTrophyCase(name){
+  const trophies=getMonthlyTrophies();
+  const my=trophies[name]||[];
+  if(!my.length)return'';
+  const streak=getPodiumStreak(my);
+  const badge=getStreakBadge(streak);
+  return`<div style="background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:14px;margin-bottom:12px;">
+    <div style="font-size:13px;font-weight:600;margin-bottom:8px;">🏆 Trophy Case ${badge?'<span style="margin-left:4px;">'+badge+' '+streak+' month streak</span>':''}</div>
+    <div style="display:flex;flex-wrap:wrap;gap:6px;">
+      ${my.map(t=>`<span style="font-size:12px;background:var(--surface2);padding:4px 10px;border-radius:16px;">${t.emoji} ${t.month}</span>`).join('')}
+    </div>
+  </div>`;
+}
+
+function renderLeaderboard(){
+  const now=new Date();
+  const mStart=new Date(now.getFullYear(),now.getMonth(),1);
+
+  // One metric: completed sessions as coach (practice + coaching combined)
+  const allSessions=[...practiceSessions,...coachingSessions];
+  const trophies=getMonthlyTrophies();
+  const allTime=MEMBERS.map((m,i)=>{
+    const stats=getMemberStats(m);
+    const score=allSessions.filter(s=>s.coach===m&&s.status==='Complete').length;
+    const myTrophies=trophies[m]||[];
+    const podiumStreak=getPodiumStreak(myTrophies);
+    return{name:m,colorIdx:i,score,goal:stats.goal,track:stats.track,streak:getStreak(m),level:getLevel(score),trophies:myTrophies,podiumStreak};
+  }).sort((a,b)=>b.score-a.score);
+  const monthly=MEMBERS.map((m,i)=>({
+    name:m,colorIdx:i,
+    score:allSessions.filter(s=>s.coach===m&&s.status==='Complete'&&new Date(s.date)>=mStart).length
+  })).sort((a,b)=>b.score-a.score);
+
+  const renderLB=(data,showExtra,showGoal)=>{
+    if(data.every(d=>d.score===0))return'<div class="empty-state">No completed sessions yet — be first! 🚀</div>';
+    return`<div class="lb-card">
+      <div class="lb-header"><span>Coach</span><span>Sessions</span></div>
+      ${data.map((d,i)=>{
+        const[bg,fg]=COLORS[d.colorIdx];
+        const rc=i===0?'r1':i===1?'r2':i===2?'r3':'';
+        const re=i===0?'🥇':i===1?'🥈':i===2?'🥉':'#'+(i+1);
+        return`<div class="lb-row ${d.name===currentMember?'me':''}">
+          <div class="lb-rank ${rc}">${re}</div>
+          <div class="lb-avatar" style="background:${bg};color:${fg}">${d.name.slice(0,2).toUpperCase()}</div>
+          <div class="lb-name ${d.name===currentMember?'me':''}">${d.name}${d.name===currentMember?' 👈':''}${showGoal&&d.track?' <span style="font-size:9px;color:var(--text3)">'+d.track+'</span>':''}${showGoal&&d.trophies&&d.trophies.length?' <span style="font-size:9px;">'+d.trophies.map(t=>t.emoji).join('')+'</span>':''}</div>
+          ${showExtra&&d.podiumStreak>=2?`<div class="lb-extra">${getStreakBadge(d.podiumStreak)}</div>`:''}
+          ${showExtra?`<div class="lb-extra" style="color:var(--text3)">${d.level.emoji}</div>`:''}
+          <div class="lb-score">${d.score}${showGoal&&d.goal?'/'+d.goal:''}</div>
+        </div>`;
+      }).join('')}
+    </div>`;
+  };
+
+  const trophyExplainer=`<div style="background:var(--surface2);border-radius:var(--radius-sm);padding:10px 14px;margin-top:12px;font-size:11px;color:var(--text2);line-height:1.6;">
+    <div style="font-weight:600;margin-bottom:4px;">🏆 How trophies work</div>
+    Top 3 coaches each month earn a trophy:<br>
+    🥇 1st place · 🥈 2nd place · 🥉 3rd place<br>
+    Stay on the podium to earn streak badges:<br>
+    🔥 2 months · ⚡ 3 months · 💎 6 months
+  </div>`;
+
+  document.getElementById('lb-m').innerHTML=`
+    <div style="font-size:12px;color:var(--text2);margin-bottom:10px">Resets every month · ${now.toLocaleDateString('en-GB',{month:'long',year:'numeric'})}</div>
+    ${renderLB(monthly,false,false)}
+    ${trophyExplainer}`;
+
+  document.getElementById('lb-a').innerHTML=`
+    <div style="font-size:12px;color:var(--text2);margin-bottom:10px">All-time progress 🏅</div>
+    ${renderLB(allTime,true,true)}
+    ${trophyExplainer}`;
+}
+
+// MARK COMPLETE
+async function markComplete(sheet,rowIndex){
+  showSaving(true);
+  await apiCall('action=complete&sheet='+sheet+'&row='+rowIndex);
+  await loadAll();
+  showSaving(false);
+}
+
+// DELETE
+function askDelete(sheet,rowIndex){
+  pendingDelete={sheet,rowIndex};
+  document.getElementById('del-modal').style.display='flex';
+}
+async function confirmDelete(){
+  document.getElementById('del-modal').style.display='none';
+  if(!pendingDelete)return;
+  showSaving(true);
+  await apiCall('action=delete&sheet='+pendingDelete.sheet+'&row='+pendingDelete.rowIndex);
+  await loadAll();
+  showSaving(false);
+  pendingDelete=null;
+}
+
+// SUBMIT PRACTICE
+async function submitPractice(){
+  const date=document.getElementById('pf-date').value;
+  const slot=document.getElementById('pf-slot').value;
+  const coach=getCoachValue('pf-coach','pf-coach-other');
+  const client=document.getElementById('pf-client').value.trim();
+  const obs=getObsValue('pf');
+  const sessionNum=document.getElementById('pf-session-num').value;
+  const transcript=document.getElementById('pf-transcript').value;
+  if(!date||!slot||!coach||!client){showMsg('p-msg','err','Date, slot, coach and client are required.');return;}
+  const btn=document.getElementById('p-submit-btn');
+  btn.disabled=true;btn.textContent='Saving...';
+  showMsg('p-msg','info','Saving to sheet...');
+  const row=[date,slot,coach,client,obs,sessionNum,transcript,'Booked','',new Date().toISOString()];
+  const result=await apiCallWithResponse('action=add&sheet=practice&row='+encodeURIComponent(JSON.stringify(row)));
+  await loadAll();
+  if(result&&result.status==='duplicate'){showMsg('p-msg','err','This session already exists (same date, slot and coach).');btn.disabled=false;btn.textContent='Book session';return;}
+  showMsg('p-msg','ok','Session booked! ✓');
+  document.getElementById('pf-client').value='';
+  initObs('pf', []);
+  document.getElementById('pf-session-num').value='';
+  document.getElementById('pf-transcript').value='No';
+  document.getElementById('pf-session-num').value='';
+  document.getElementById('pf-transcript').value='No';
+  btn.disabled=false;btn.textContent='Book session';
+}
+
+// SUBMIT COACHING
 async function submitCoaching(){
   const date=document.getElementById('cf-date').value;
   const slot=document.getElementById('cf-slot').value;
