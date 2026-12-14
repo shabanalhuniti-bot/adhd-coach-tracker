@@ -444,6 +444,8 @@ let currentRole='Coach';
 let currentTrack='LDPA';
 let membersData=[];
 let checkpointsData=[];
+let milestonesData=[];
+let MS_PLAN=[{n:1,at:10,phase:'LDPA phase 1'},{n:2,at:25,phase:'LDPA phase 2'},{n:3,at:50,phase:'LDPA phase 3'},{n:4,at:60,phase:'ICF phase 1'},{n:5,at:75,phase:'ICF phase 2'},{n:6,at:100,phase:'ICF phase 3'}];
 let practiceSessions=[],coachingSessions=[];
 let pendingDelete=null;
 
@@ -500,7 +502,8 @@ async function loadAll(){
     }));
     // Members: A=Name B=Track C=Role
     const mRaw=raw.members||[];
-    membersData=mRaw.slice(1).filter(r=>r[0]).map(r=>({name:r[0],track:r[1]||'LDPA',role:r[2]||'Coach'}));
+    membersData=mRaw.slice(1).filter(r=>r[0]).map(r=>({name:r[0],track:r[1]||'LDPA',role:r[2]||'Coach',practiceDone:r[3]==='Yes'}));
+    milestonesData=raw.milestones||[];if(raw.milestonePlan)MS_PLAN=raw.milestonePlan;
     const newList=membersData.filter(m=>m.role!=='DHS'&&m.role!=='Reviewer').map(m=>m.name);
     if(newList.length&&newList.join('|')!==MEMBERS.join('|')){MEMBERS=newList;if(currentMember)try{rebuildMemberDropdowns();}catch(e){}}
     // Checkpoints: A=Coach B=Checkpoint C=Transcript D=Report E=Status F=SubmittedDate G=ReviewedDate
@@ -587,16 +590,19 @@ function getMemberStats(name){
   const practiceTotal=coachSessions+clientSessions+obsSessions;
   const completedCoaching=coachingSessions.filter(s=>s.coach===name&&s.status==='Complete').length;
   const me=membersData.find(m=>m.name===name);
-  const track=me?me.track:currentTrack;
-  const goal=track==='ICF'?100:50;
-  const checkpoints=track==='ICF'?[15,30,75]:[15,30,45];
-  const myCheckpoints=checkpointsData.filter(c=>c.coach===name);
-  return{coachSessions,clientSessions,obsSessions,practiceTotal,completedCoaching,track,goal,checkpoints,myCheckpoints};
+  const practiceDone=!!(me&&me.practiceDone)||(coachSessions>=3&&clientSessions>=3&&obsSessions>=3);
+  const myMs=milestonesData.filter(m=>m.coach===name);
+  const approved=n=>myMs.some(m=>m.n===n&&m.status==='Approved');
+  const ldpaDone=approved(3);
+  const track=ldpaDone?'ICF':'LDPA';
+  const goal=ldpaDone?100:50;
+  const checkpoints=[];const myCheckpoints=checkpointsData.filter(c=>c.coach===name);
+  return{coachSessions,clientSessions,obsSessions,practiceTotal,completedCoaching,track,goal,checkpoints,myCheckpoints,practiceDone,myMs,ldpaDone,icfDone:approved(6)};
 }
 
 function getStage(stats){
-  if(stats.practiceTotal>=9&&stats.coachSessions>=3&&stats.clientSessions>=3&&stats.obsSessions>=3){
-    if(stats.completedCoaching>=stats.goal)return 3;
+  if(stats.practiceDone){
+    if(stats.icfDone)return 3;
     return 2;
   }
   return 1;
@@ -630,7 +636,7 @@ function updateTopStage(){
   const stats=getMemberStats(currentMember);
   const stage=getStage(stats);
   const trackLabel=stats.track==='ICF'?'ICF':'LDPA';
-  const names=['','Stage 1 — Practice','Stage 2 — '+trackLabel+' Coaching ('+stats.goal+')','Certified ✓'];
+  const names=['','Stage 1 — Practice','Stage 2 — '+trackLabel+' Coaching ('+stats.completedCoaching+'/'+stats.goal+')','ICF journey complete ✓'];
   document.getElementById('top-stage').textContent=names[stage];
 }
 
@@ -642,14 +648,7 @@ function renderJourney(){
   const level=getLevel(stats.completedCoaching);
   const streak=getStreak(currentMember);
 
-  // Track selector
-  const trackHTML=`<div style="display:flex;align-items:center;gap:8px;margin-bottom:1rem;padding:10px 14px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-sm);">
-    <span style="font-size:12px;color:var(--text2);">Track:</span>
-    <button onclick="switchTrack('LDPA')" style="font-size:12px;font-weight:600;padding:4px 12px;border-radius:20px;border:1.5px solid ${stats.track==='LDPA'?'var(--accent)':'var(--border2)'};background:${stats.track==='LDPA'?'var(--accent-bg)':'none'};color:${stats.track==='LDPA'?'var(--accent)':'var(--text2)'};cursor:pointer;font-family:'DM Sans',sans-serif;">LDPA (50)</button>
-    <button onclick="switchTrack('ICF')" style="font-size:12px;font-weight:600;padding:4px 12px;border-radius:20px;border:1.5px solid ${stats.track==='ICF'?'var(--purple)':'var(--border2)'};background:${stats.track==='ICF'?'var(--purple-bg)':'none'};color:${stats.track==='ICF'?'var(--purple)':'var(--text2)'};cursor:pointer;font-family:'DM Sans',sans-serif;">ICF (100)</button>
-    ${stats.track==='ICF'?'<span style="font-size:10px;color:var(--amber);">1-on-1 mentoring has fees</span>':''}
-  </div>`;
-
+  const trackHTML='';
   // Hero
   let hero='';
   if(stage===1){
@@ -694,7 +693,7 @@ function renderJourney(){
   document.getElementById('streak-area').innerHTML=streakHTML;
 
   // Stage 1 — Practice
-  const s1done=stats.coachSessions>=3&&stats.clientSessions>=3&&stats.obsSessions>=3;
+  const s1done=stats.practiceDone;
   document.getElementById('stage1-card').innerHTML=`
     <div class="stage-card ${s1done?'completed':'active-stage'}">
       <div class="stage-header">
@@ -715,63 +714,46 @@ function renderJourney(){
       </div>
     </div>`;
 
-  // Stage 2 — Coaching with checkpoints
-  const s2locked=!s1done;
-  const s2done=stats.completedCoaching>=stats.goal;
-  const checkpointHTML=stats.checkpoints.map(cp=>{
-    const reached=stats.completedCoaching>=cp;
-    const cpData=stats.myCheckpoints.find(c=>c.checkpoint===cp);
-    const hasTranscript=cpData&&cpData.transcript;
-    const hasReport=cpData&&cpData.report;
-    const statusLabel=!reached?'🔒 '+cp+' sessions':hasReport?'✅ Reviewed':hasTranscript?'⏳ Pending review':'📝 Submit transcript';
-    const isICF=stats.track==='ICF';
-    const cpType=isICF?'1-on-1 mentoring':'Written report';
-    let cpContent='';
-    if(reached&&!hasTranscript){
-      cpContent=`<div style="margin-top:8px"><button onclick="submitTranscript(${cp})" style="font-size:11px;padding:6px 12px;background:var(--accent);color:#fff;border:none;border-radius:var(--radius-xs);cursor:pointer;font-family:'DM Sans',sans-serif;">Upload transcript</button></div>`;
+  // Stage 2 — LDPA and Stage 3 — ICF, each with 3 milestones
+  const ldpaLocked=!s1done, icfLocked=!stats.ldpaDone;
+  document.getElementById('stage2-card').innerHTML=phaseCard('LDPA coaching','50 sessions with real clients · 3 milestones',stats,[1,2,3],50,ldpaLocked,stats.ldpaDone);
+  document.getElementById('stage3-card').innerHTML=phaseCard('ICF coaching','Continue to 100 sessions · 3 milestones, then the ICF test',stats,[4,5,6],100,icfLocked,stats.icfDone);
+}
+
+function msStatusInfo(m){
+  if(!m)return null;
+  return {Submitted:['⏳','Waiting for review','var(--amber)'],Approved:['✅','Approved','var(--green)'],
+          Changes:['✏️','Changes needed: please submit again','#B91C1C'],Meeting:['📅','Meeting to be booked with '+(m.reviewedBy||'the reviewer'),'var(--purple)']}[m.status];
+}
+function phaseCard(title,sub,stats,nums,goal,locked,done){
+  const items=nums.map(n=>{
+    const plan=MS_PLAN.find(p=>p.n===n),m=stats.myMs.find(x=>x.n===n),info=msStatusInfo(m);
+    const prevOk=n===1||stats.myMs.some(x=>x.n===n-1&&x.status==='Approved');
+    const reached=stats.completedCoaching>=plan.at;
+    let body='';
+    if(m){
+      body=`<div style="font-size:11px;color:${info[2]};margin-top:2px">${info[0]} ${info[1]}</div>`;
+      if(m.reviewNote)body+=`<div style="font-size:12px;background:var(--surface2);padding:8px;border-radius:8px;margin-top:6px;white-space:pre-wrap">${esc(m.reviewNote)}</div>`;
+      if(m.reviewFileId)body+=`<button class="switch-btn" style="margin-top:6px" onclick="openFile('${m.reviewFileId}')">Open review file</button>`;
+      if(m.status==='Changes')body+=`<button class="switch-btn" style="margin-top:6px;margin-left:6px" onclick="openMsSubmit(${n})">Submit again</button>`;
+    }else if(!locked&&prevOk&&reached){
+      body=`<button onclick="openMsSubmit(${n})" style="margin-top:6px;font-size:12px;padding:7px 12px;background:var(--accent);color:#fff;border:none;border-radius:8px;cursor:pointer">Submit transcript or video</button>`;
+    }else{
+      body=`<div style="font-size:11px;color:var(--text3);margin-top:2px">🔒 Opens at session ${plan.at}${!prevOk?' after the previous milestone is approved':''}</div>`;
     }
-    if(hasTranscript&&!hasReport){
-      cpContent=`<div style="margin-top:6px;font-size:11px;color:var(--amber);">⏳ Transcript submitted — waiting for Dr. Huda's feedback</div>`;
-    }
-    if(hasReport){
-      cpContent=`<div style="margin-top:6px"><button onclick="viewReport(${cp})" style="font-size:11px;padding:6px 12px;background:var(--green);color:#fff;border:none;border-radius:var(--radius-xs);cursor:pointer;font-family:'DM Sans',sans-serif;">View feedback report</button></div>`;
-    }
-    return`<div class="check-item ${hasReport?'done':reached?'':''}">
-      <div class="check-dot ${hasReport?'done':reached?'active':''}">${hasReport?'✓':reached?'!':'·'}</div>
-      <div style="flex:1">
-        <div class="check-label ${hasReport?'done':''}" style="font-size:12px">Checkpoint at session ${9+cp} ${isICF&&[15,30,75].includes(cp)?'(fee applies)':''}</div>
-        <div style="font-size:10px;color:var(--text3)">${cpType} · ${statusLabel}</div>
-        ${cpContent}
-      </div>
-    </div>`;
+    const ok=m&&m.status==='Approved';
+    return `<div class="check-item ${ok?'done':''}"><div class="check-dot ${ok?'done':(!locked&&prevOk&&reached)?'active':''}">${ok?'✓':'·'}</div>
+      <div style="flex:1"><div class="check-label ${ok?'done':''}" style="font-size:13px">Milestone ${n} · session ${plan.at}</div>${body}</div></div>`;
   }).join('');
-
-  document.getElementById('stage2-card').innerHTML=`
-    <div class="stage-card ${s2locked?'locked':s2done?'completed':'active-stage'}">
-      <div class="stage-header">
-        <div class="stage-icon ${s2locked?'si-locked':s2done?'si-done':'si-active'}">${s2locked?'🔒':s2done?'🏆':'⚡'}</div>
-        <div><div class="stage-title">Stage 2 — ${stats.track} Coaching</div><div class="stage-sub">${stats.goal} sessions with real clients</div></div>
-        <span class="stage-badge ${s2locked?'sb-locked':s2done?'sb-done':'sb-active'}">${s2locked?'Locked':s2done?'🏆 Done!':stats.completedCoaching+'/'+stats.goal}</span>
-      </div>
-      ${!s2locked?`<div class="checklist">${checkpointHTML}</div>
-      <div class="level-grid" style="margin-top:12px">
-        ${BADGES.filter(b=>b.req<=stats.goal).map(b=>{const earned=stats.completedCoaching>=b.req;return`<div class="level-badge ${earned?'earned':''}">
-          <div class="level-badge-icon">${b.emoji}</div>
-          <div class="level-badge-name">${b.name}</div>
-          <div class="level-badge-req">${b.req}+</div>
-        </div>`;}).join('')}
-      </div>`:''}
-    </div>`;
-
-  // Stage 3 — Certified
-  document.getElementById('stage3-card').innerHTML=`
-    <div class="stage-card ${s2done?'completed':'locked'}">
-      <div class="stage-header">
-        <div class="stage-icon ${s2done?'si-done':'si-locked'}">${s2done?'🎓':'🔒'}</div>
-        <div><div class="stage-title">${stats.track} Certified</div><div class="stage-sub">All ${9+stats.goal} sessions completed</div></div>
-        <span class="stage-badge ${s2done?'sb-done':'sb-locked'}">${s2done?'✓ Certified':'Locked'}</span>
-      </div>
-    </div>`;
+  const count=Math.min(stats.completedCoaching,goal);
+  return `<div class="stage-card ${locked?'locked':done?'completed':'active-stage'}">
+    <div class="stage-header">
+      <div class="stage-icon ${locked?'si-locked':done?'si-done':'si-active'}">${locked?'🔒':done?'🏆':'⚡'}</div>
+      <div><div class="stage-title">${title}</div><div class="stage-sub">${sub}</div></div>
+      <span class="stage-badge ${locked?'sb-locked':done?'sb-done':'sb-active'}">${locked?'Locked':done?'✓ Done':count+'/'+goal}</span>
+    </div>
+    ${locked?'':`<div class="checklist">${items}</div>`}
+  </div>`;
 }
 
 // TRACK SWITCH
@@ -804,291 +786,106 @@ function viewReport(checkpoint){
   alert('Dr. Huda\'s Feedback (Session '+(9+checkpoint)+'):\n\n'+cp.report);
 }
 
-// DHS DASHBOARD
+// REVIEWER DASHBOARD (Dr. Huda, Nina)
 function renderDHSDashboard(){
-  const coaches=membersData.filter(m=>m.role==='Coach');
-  let html='<div class="hero-label">Dr. Huda — Supervisor Dashboard</div>';
-  html+='<div style="font-size:12px;color:var(--text2);margin-bottom:1rem;">'+coaches.length+' coaches · Review pending transcripts & upload feedback</div>';
-
-  // Pending reviews
-  const pending=checkpointsData.filter(c=>c.status==='Submitted');
+  const coaches=membersData.filter(m=>m.role!=='DHS'&&m.role!=='Reviewer');
+  const pending=milestonesData.filter(m=>m.status==='Submitted');
+  let html='<div class="hero-label">Reviewer dashboard</div>';
+  html+=`<div style="font-size:12px;color:var(--text2);margin-bottom:1rem;">${coaches.length} coaches · ${pending.length} milestone${pending.length===1?'':'s'} waiting for review</div>`;
   if(pending.length){
-    html+='<div style="font-size:13px;font-weight:600;margin-bottom:8px;">📝 Pending Reviews ('+pending.length+')</div>';
-    pending.forEach(c=>{
+    html+='<div style="font-size:13px;font-weight:600;margin-bottom:8px;">📝 Waiting for your review</div>';
+    pending.forEach(m=>{
+      const plan=MS_PLAN.find(p=>p.n===m.n)||{};
       html+=`<div class="stage-card active-stage" style="margin-bottom:8px;padding:12px;">
-        <div style="font-weight:600;font-size:13px;">${c.coach} — Checkpoint ${9+c.checkpoint}</div>
-        <div style="font-size:11px;color:var(--text2);margin:4px 0;">Submitted: ${fmtDate(c.submittedDate)}</div>
-        <div style="font-size:11px;background:var(--surface2);padding:8px;border-radius:var(--radius-xs);margin:6px 0;max-height:100px;overflow:auto;">${c.transcript}</div>
-        <button onclick="submitDHSReport('${c.coach}',${c.checkpoint})" style="font-size:11px;padding:6px 12px;background:var(--green);color:#fff;border:none;border-radius:var(--radius-xs);cursor:pointer;font-family:'DM Sans',sans-serif;">Upload feedback report</button>
+        <div style="font-weight:600;font-size:14px;">${esc(m.coach)} · ${plan.phase||''} (session ${m.at})</div>
+        <div style="font-size:11px;color:var(--text2);margin:4px 0;">Submitted ${fmtDate(m.submittedAt)}</div>
+        ${m.note?`<div style="font-size:12px;background:var(--surface2);padding:8px;border-radius:8px;margin:6px 0;white-space:pre-wrap">${esc(m.note)}</div>`:''}
+        ${m.kind==='link'?`<a href="${esc(m.link)}" target="_blank" rel="noopener" class="switch-btn" style="display:inline-block;text-decoration:none">Open video link</a>`
+          :`<button class="switch-btn" onclick="openFile('${m.fileId}')">Open transcript (${esc(m.fileName)})</button>`}
+        <button onclick="openMsReview('${esc(m.coach)}',${m.n})" style="margin-left:6px;font-size:12px;padding:7px 12px;background:var(--green);color:#fff;border:none;border-radius:8px;cursor:pointer">Review</button>
       </div>`;
     });
-  }else{
-    html+='<div style="font-size:12px;color:var(--text3);margin-bottom:1rem;">No pending reviews 👍</div>';
-  }
-
-  // All coaches overview
-  html+='<div style="font-size:13px;font-weight:600;margin:1rem 0 8px;">👥 All Coaches</div>';
-  coaches.forEach(m=>{
-    const stats=getMemberStats(m.name);
-    const stage=getStage(stats);
-    const stageNames=['','Practice','Coaching','Certified'];
-    const reviewed=stats.myCheckpoints.filter(c=>c.status==='Reviewed').length;
-    const pendingCount=stats.myCheckpoints.filter(c=>c.status==='Submitted').length;
-    const idx=MEMBERS.indexOf(m.name);
-    const[bg,fg]=idx>=0&&idx<COLORS.length?COLORS[idx]:['#F5F5F5','#333'];
-    html+=`<div style="background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);margin-bottom:6px;padding:12px 14px;">
-      <div style="display:flex;align-items:center;gap:10px;">
-        <div style="width:36px;height:36px;border-radius:50%;background:${bg};color:${fg};display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:600;flex-shrink:0;">${m.name.slice(0,2).toUpperCase()}</div>
-        <div style="flex:1;">
-          <div style="font-weight:600;font-size:14px;color:var(--text);">${m.name} <span style="font-size:10px;color:var(--text3);">${m.track}</span></div>
-          <div style="font-size:11px;color:var(--text2);">Stage ${stage} — ${stageNames[stage]} · ${stats.completedCoaching}/${stats.goal} coaching</div>
-        </div>
-        <div style="text-align:right;">
-          ${pendingCount?'<div style="font-size:10px;background:var(--amber-bg);color:var(--amber);padding:2px 6px;border-radius:10px;">'+pendingCount+' pending</div>':''}
-          ${reviewed?'<div style="font-size:10px;background:var(--green-bg);color:var(--green);padding:2px 6px;border-radius:10px;">'+reviewed+' reviewed</div>':''}
-        </div>
-      </div>
-    </div>`;
+  }else html+='<div style="font-size:12px;color:var(--text3);margin-bottom:1rem;">Nothing waiting 👍</div>';
+  html+='<div style="font-size:13px;font-weight:600;margin:1rem 0 8px;">👥 All coaches</div>';
+  coaches.forEach(c=>{
+    const st=getMemberStats(c.name);
+    const last=st.myMs.filter(m=>m.status==='Approved').map(m=>m.n).sort((a,b)=>b-a)[0]||0;
+    const where=!st.practiceDone?'Practice':st.ldpaDone?'ICF':'LDPA';
+    html+=`<div style="background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);margin-bottom:6px;padding:10px 14px;">
+      <div style="font-weight:600;font-size:14px;">${esc(c.name)}</div>
+      <div style="font-size:11px;color:var(--text2);">${where} · ${st.completedCoaching} coaching sessions · ${last}/6 milestones approved</div></div>`;
   });
-
   document.getElementById('journey-hero').innerHTML=html;
-  document.getElementById('streak-area').innerHTML='';
-  document.getElementById('stage1-card').innerHTML='';
-  document.getElementById('stage2-card').innerHTML='';
-  document.getElementById('stage3-card').innerHTML='';
+  ['streak-area','stage1-card','stage2-card','stage3-card'].forEach(id=>document.getElementById(id).innerHTML='');
 }
 
-// DHS REPORT UPLOAD
-async function submitDHSReport(coach,checkpoint){
-  const text=prompt('Enter feedback report for '+coach+' (checkpoint '+checkpoint+'):');
-  if(!text||!text.trim())return;
-  showSaving(true);
-  await apiCall('action=submitreport&coach='+encodeURIComponent(coach)+'&checkpoint='+checkpoint+'&report='+encodeURIComponent(text.trim()));
-  showSaving(false);
-  await loadAll();
+// FILES AND MILESTONE FORMS
+async function apiPost(fields){
+  const body=new URLSearchParams(Object.assign({},fields,{token:TOKEN||''}));
+  try{const r=await fetch(API,{method:'POST',body});const j=await r.json();if(j&&j.status==='unauthorized'){signOut();return null;}return j;}catch(e){return null;}
+}
+function readFileB64(file){return new Promise((res,rej)=>{const fr=new FileReader();fr.onload=()=>res(String(fr.result).split(',')[1]);fr.onerror=rej;fr.readAsDataURL(file);});}
+async function openFile(id){
+  showSaving(true);const r=await apiCallWithResponse('action=getfile&id='+encodeURIComponent(id));showSaving(false);
+  if(!r||r.status!=='ok'){alert('Could not open the file.');return;}
+  const bytes=Uint8Array.from(atob(r.b64),c=>c.charCodeAt(0));
+  const url=URL.createObjectURL(new Blob([bytes],{type:r.mime||'application/octet-stream'}));
+  const a=document.createElement('a');a.href=url;a.download=r.name||'file';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),5000);
+}
+function msModal(html){
+  let el=document.getElementById('ms-modal');
+  if(!el){el=document.createElement('div');el.id='ms-modal';el.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:300;display:flex;align-items:center;justify-content:center;padding:16px';document.body.appendChild(el);}
+  el.innerHTML=`<div style="background:var(--bg,#fff);border-radius:14px;max-width:460px;width:100%;padding:16px;max-height:90vh;overflow:auto">${html}</div>`;el.style.display='flex';
+}
+function closeMs(){const el=document.getElementById('ms-modal');if(el)el.style.display='none';}
+function openMsSubmit(n){
+  const plan=MS_PLAN.find(p=>p.n===n);
+  msModal(`<div style="font-weight:700;font-size:16px;margin-bottom:4px">Milestone ${n} · session ${plan.at}</div>
+    <div style="font-size:13px;color:var(--text2);margin-bottom:12px">Send the transcript of a recorded session, or a video link (WeTransfer or SendGB). Your next sessions open once it's approved.</div>
+    <label style="font-size:13px"><input type="radio" name="ms-kind" value="file" checked onchange="msKind()"> Transcript file</label>
+    <label style="font-size:13px;margin-left:12px"><input type="radio" name="ms-kind" value="link" onchange="msKind()"> Video link</label>
+    <div id="ms-file-box" style="margin-top:10px"><input type="file" id="ms-file" accept=".pdf,.doc,.docx,.txt,.rtf,.odt"></div>
+    <div id="ms-link-box" style="display:none;margin-top:10px"><input id="ms-link" class="adm-in" placeholder="https://we.tl/... or https://sendgb.com/..."><div style="font-size:11px;color:var(--text3);margin-top:4px">WeTransfer links expire after a few days, so the reviewer should open it soon.</div></div>
+    <textarea id="ms-note" class="adm-in" style="margin-top:10px;height:70px" placeholder="Note for the reviewer (optional)"></textarea>
+    <div id="ms-msg" style="font-size:13px;min-height:18px;margin-top:6px"></div>
+    <div style="display:flex;gap:8px;margin-top:8px"><button id="ms-send" onclick="sendMs(${n})" style="flex:1;padding:10px;border:none;border-radius:10px;background:var(--accent);color:#fff;font-weight:600;cursor:pointer">Submit</button><button class="switch-btn" onclick="closeMs()">Cancel</button></div>`);
+}
+function msKind(){const link=document.querySelector('input[name=ms-kind]:checked').value==='link';document.getElementById('ms-file-box').style.display=link?'none':'';document.getElementById('ms-link-box').style.display=link?'':'none';}
+async function sendMs(n){
+  const msg=t=>{const el=document.getElementById('ms-msg');el.textContent=t;el.style.color='#B91C1C';};
+  const kind=document.querySelector('input[name=ms-kind]:checked').value,fields={action:'submitmilestone',milestone:n,kind,note:document.getElementById('ms-note').value.trim()};
+  if(kind==='link'){fields.link=document.getElementById('ms-link').value.trim();if(!/^https:\/\//.test(fields.link)){msg('Paste the full link, starting with https://');return;}}
+  else{const f=document.getElementById('ms-file').files[0];if(!f){msg('Choose the transcript file first.');return;}if(f.size>15*1024*1024){msg('The file is larger than 15 MB.');return;}
+    fields.fileName=f.name;fields.mime=f.type||'application/octet-stream';fields.fileB64=await readFileB64(f);}
+  const b=document.getElementById('ms-send');b.disabled=true;b.textContent='Sending...';
+  const r=await apiPost(fields);b.disabled=false;b.textContent='Submit';
+  if(!r){msg('Connection problem. Please try again.');return;}
+  if(r.status!=='ok'){msg(r.message||'Could not submit.');return;}
+  closeMs();await loadAll();
+}
+function openMsReview(coach,n){
+  const plan=MS_PLAN.find(p=>p.n===n);
+  msModal(`<div style="font-weight:700;font-size:16px;margin-bottom:10px">Review: ${esc(coach)} · milestone ${n} (session ${plan.at})</div>
+    <label style="display:block;font-size:13px;margin:4px 0"><input type="radio" name="ms-dec" value="Approved"> ✅ Approve: their next sessions open</label>
+    <label style="display:block;font-size:13px;margin:4px 0"><input type="radio" name="ms-dec" value="Changes"> ✏️ Ask for changes: they submit again</label>
+    <label style="display:block;font-size:13px;margin:4px 0"><input type="radio" name="ms-dec" value="Meeting"> 📅 Discuss in a meeting (stays locked until you approve)</label>
+    <textarea id="ms-rnote" class="adm-in" style="margin-top:10px;height:90px" placeholder="Feedback for the coach"></textarea>
+    <div style="font-size:12px;color:var(--text2);margin-top:8px">Review file (optional)</div><input type="file" id="ms-rfile">
+    <div id="ms-msg" style="font-size:13px;min-height:18px;margin-top:6px"></div>
+    <div style="display:flex;gap:8px;margin-top:8px"><button id="ms-rsend" onclick="sendReview('${esc(coach)}',${n})" style="flex:1;padding:10px;border:none;border-radius:10px;background:var(--green);color:#fff;font-weight:600;cursor:pointer">Send review</button><button class="switch-btn" onclick="closeMs()">Cancel</button></div>`);
+}
+async function sendReview(coach,n){
+  const msg=t=>{const el=document.getElementById('ms-msg');el.textContent=t;el.style.color='#B91C1C';};
+  const d=document.querySelector('input[name=ms-dec]:checked');if(!d){msg('Choose approve, changes or meeting.');return;}
+  const fields={action:'reviewmilestone',coach,milestone:n,decision:d.value,note:document.getElementById('ms-rnote').value.trim()};
+  const f=document.getElementById('ms-rfile').files[0];
+  if(f){if(f.size>15*1024*1024){msg('The file is larger than 15 MB.');return;}fields.fileName=f.name;fields.mime=f.type||'application/octet-stream';fields.fileB64=await readFileB64(f);}
+  const b=document.getElementById('ms-rsend');b.disabled=true;b.textContent='Sending...';
+  const r=await apiPost(fields);b.disabled=false;b.textContent='Send review';
+  if(!r||r.status!=='ok'){msg((r&&r.message)||'Could not send. Try again.');return;}
+  closeMs();await loadAll();
 }
 
-// SESSIONS
-function renderSessions(){
-  const myP=practiceSessions.filter(s=>s.coach===currentMember||s.client===currentMember||s.observers.includes(currentMember));
-  const myC=coachingSessions.filter(s=>s.coach===currentMember);
-
-  document.getElementById('sess-p').innerHTML=myP.length?[...myP].reverse().map(s=>{
-    const myRole=s.coach===currentMember?'coach':s.client===currentMember?'client':'observer';
-    return`<div class="session-item">
-      <div class="session-item-top">
-        <span class="session-item-date">${fmtDate(s.date)} · ${s.slot}</span>
-        <span class="srb ${myRole==='coach'?'srb-coach':myRole==='client'?'srb-client':'srb-obs'}">${myRole}</span>
-      </div>
-      <div class="session-badges">
-        <span class="srb srb-coach">${s.coach||'—'}</span>
-        <span class="srb srb-client">${s.client||'—'}</span>
-        ${s.sessionNum?`<span class="srb srb-session">Session ${s.sessionNum}</span>`:''}
-        <span class="srb ${s.status==='Complete'?'srb-complete':'srb-booked'}">${s.status}</span>
-      </div>
-      <div class="session-actions">
-        ${s.status!=='Complete'?`<button class="sa-btn sa-mark" onclick="markComplete('practice',${s.rowIndex})">Mark complete</button>`:''}
-        ${!s.observers.includes(currentMember)&&s.coach!==currentMember&&s.client!==currentMember?`<button class="sa-btn" style="background:var(--purple-bg);color:var(--purple)" onclick="joinAsObserver(${s.rowIndex})">Join as observer</button>`:''}
-        <button class="sa-btn" style="background:var(--accent-bg);color:var(--accent)" onclick="openEditPractice(${s.rowIndex})">Edit</button>
-        <button class="sa-btn sa-del" onclick="askDelete('practice',${s.rowIndex})">Delete</button>
-      </div>
-    </div>`;
-  }).join(''):'<div class="empty-state">No practice sessions yet</div>';
-
-  document.getElementById('sess-c').innerHTML=myC.length?[...myC].reverse().map(s=>`
-    <div class="session-item">
-      <div class="session-item-top">
-        <span class="session-item-date">${fmtDate(s.date)} · ${s.slot}</span>
-        <span class="srb ${s.status==='Complete'?'srb-complete':'srb-booked'}">${s.status}</span>
-      </div>
-      <div class="session-badges">
-        <span class="srb srb-client">${s.clientName||'—'}</span>
-        ${s.clientPhone?`<span class="srb" style="background:var(--surface2);color:var(--text2)">${s.clientPhone}</span>`:''}
-        ${s.observer?`<span class="srb srb-obs">👁 ${s.observer}</span>`:''}
-      </div>
-      <div class="session-actions">
-        ${s.status!=='Complete'?`<button class="sa-btn sa-mark" onclick="markComplete('coaching',${s.rowIndex})">Mark complete</button>`:''}
-        <button class="sa-btn" style="background:var(--accent-bg);color:var(--accent)" onclick="openEditCoaching(${s.rowIndex})">Edit</button>
-        <button class="sa-btn sa-del" onclick="askDelete('coaching',${s.rowIndex})">Delete</button>
-      </div>
-    </div>`).join(''):'<div class="empty-state">No coaching sessions yet</div>';
-}
-
-// LEADERBOARD
-// TROPHIES — auto-calculated from session data
-function getMonthlyTrophies(){
-  const allSessions=[...practiceSessions,...coachingSessions].filter(s=>s.status==='Complete');
-  const months=new Map();
-  allSessions.forEach(s=>{
-    const d=new Date(s.date);
-    if(isNaN(d))return;
-    const key=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');
-    if(!months.has(key))months.set(key,[]);
-    months.get(key).push(s);
-  });
-  const now=new Date();
-  const currentKey=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0');
-  const trophies={};
-  MEMBERS.forEach(m=>{trophies[m]=[];});
-  const sortedMonths=[...months.keys()].sort();
-  sortedMonths.forEach(key=>{
-    if(key===currentKey)return;
-    const sessions=months.get(key);
-    const counts=MEMBERS.map(m=>({name:m,count:sessions.filter(s=>s.coach===m).length})).filter(x=>x.count>0).sort((a,b)=>b.count-a.count);
-    if(!counts.length)return;
-    const [y,mo]=key.split('-');
-    const label=new Date(parseInt(y),parseInt(mo)-1).toLocaleDateString('en-GB',{month:'short',year:'numeric'});
-    if(counts[0])trophies[counts[0].name].push({month:label,rank:1,emoji:'🥇'});
-    if(counts[1]&&counts[1].count>0)trophies[counts[1].name].push({month:label,rank:2,emoji:'🥈'});
-    if(counts[2]&&counts[2].count>0)trophies[counts[2].name].push({month:label,rank:3,emoji:'🥉'});
-  });
-  return trophies;
-}
-
-function getPodiumStreak(trophyList){
-  if(!trophyList.length)return 0;
-  let streak=0;
-  const now=new Date();
-  let checkDate=new Date(now.getFullYear(),now.getMonth()-1,1);
-  for(let i=0;i<24;i++){
-    const label=checkDate.toLocaleDateString('en-GB',{month:'short',year:'numeric'});
-    if(trophyList.some(t=>t.month===label))streak++;
-    else break;
-    checkDate.setMonth(checkDate.getMonth()-1);
-  }
-  return streak;
-}
-
-function getStreakBadge(streak){
-  if(streak>=6)return'💎';
-  if(streak>=3)return'⚡';
-  if(streak>=2)return'🔥';
-  return'';
-}
-
-function renderTrophyCase(name){
-  const trophies=getMonthlyTrophies();
-  const my=trophies[name]||[];
-  if(!my.length)return'';
-  const streak=getPodiumStreak(my);
-  const badge=getStreakBadge(streak);
-  return`<div style="background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:14px;margin-bottom:12px;">
-    <div style="font-size:13px;font-weight:600;margin-bottom:8px;">🏆 Trophy Case ${badge?'<span style="margin-left:4px;">'+badge+' '+streak+' month streak</span>':''}</div>
-    <div style="display:flex;flex-wrap:wrap;gap:6px;">
-      ${my.map(t=>`<span style="font-size:12px;background:var(--surface2);padding:4px 10px;border-radius:16px;">${t.emoji} ${t.month}</span>`).join('')}
-    </div>
-  </div>`;
-}
-
-function renderLeaderboard(){
-  const now=new Date();
-  const mStart=new Date(now.getFullYear(),now.getMonth(),1);
-
-  // One metric: completed sessions as coach (practice + coaching combined)
-  const allSessions=[...practiceSessions,...coachingSessions];
-  const trophies=getMonthlyTrophies();
-  const allTime=MEMBERS.map((m,i)=>{
-    const stats=getMemberStats(m);
-    const score=allSessions.filter(s=>s.coach===m&&s.status==='Complete').length;
-    const myTrophies=trophies[m]||[];
-    const podiumStreak=getPodiumStreak(myTrophies);
-    return{name:m,colorIdx:i,score,goal:stats.goal,track:stats.track,streak:getStreak(m),level:getLevel(score),trophies:myTrophies,podiumStreak};
-  }).sort((a,b)=>b.score-a.score);
-  const monthly=MEMBERS.map((m,i)=>({
-    name:m,colorIdx:i,
-    score:allSessions.filter(s=>s.coach===m&&s.status==='Complete'&&new Date(s.date)>=mStart).length
-  })).sort((a,b)=>b.score-a.score);
-
-  const renderLB=(data,showExtra,showGoal)=>{
-    if(data.every(d=>d.score===0))return'<div class="empty-state">No completed sessions yet — be first! 🚀</div>';
-    return`<div class="lb-card">
-      <div class="lb-header"><span>Coach</span><span>Sessions</span></div>
-      ${data.map((d,i)=>{
-        const[bg,fg]=COLORS[d.colorIdx];
-        const rc=i===0?'r1':i===1?'r2':i===2?'r3':'';
-        const re=i===0?'🥇':i===1?'🥈':i===2?'🥉':'#'+(i+1);
-        return`<div class="lb-row ${d.name===currentMember?'me':''}">
-          <div class="lb-rank ${rc}">${re}</div>
-          <div class="lb-avatar" style="background:${bg};color:${fg}">${d.name.slice(0,2).toUpperCase()}</div>
-          <div class="lb-name ${d.name===currentMember?'me':''}">${d.name}${d.name===currentMember?' 👈':''}${showGoal&&d.track?' <span style="font-size:9px;color:var(--text3)">'+d.track+'</span>':''}${showGoal&&d.trophies&&d.trophies.length?' <span style="font-size:9px;">'+d.trophies.map(t=>t.emoji).join('')+'</span>':''}</div>
-          ${showExtra&&d.podiumStreak>=2?`<div class="lb-extra">${getStreakBadge(d.podiumStreak)}</div>`:''}
-          ${showExtra?`<div class="lb-extra" style="color:var(--text3)">${d.level.emoji}</div>`:''}
-          <div class="lb-score">${d.score}${showGoal&&d.goal?'/'+d.goal:''}</div>
-        </div>`;
-      }).join('')}
-    </div>`;
-  };
-
-  const trophyExplainer=`<div style="background:var(--surface2);border-radius:var(--radius-sm);padding:10px 14px;margin-top:12px;font-size:11px;color:var(--text2);line-height:1.6;">
-    <div style="font-weight:600;margin-bottom:4px;">🏆 How trophies work</div>
-    Top 3 coaches each month earn a trophy:<br>
-    🥇 1st place · 🥈 2nd place · 🥉 3rd place<br>
-    Stay on the podium to earn streak badges:<br>
-    🔥 2 months · ⚡ 3 months · 💎 6 months
-  </div>`;
-
-  document.getElementById('lb-m').innerHTML=`
-    <div style="font-size:12px;color:var(--text2);margin-bottom:10px">Resets every month · ${now.toLocaleDateString('en-GB',{month:'long',year:'numeric'})}</div>
-    ${renderLB(monthly,false,false)}
-    ${trophyExplainer}`;
-
-  document.getElementById('lb-a').innerHTML=`
-    <div style="font-size:12px;color:var(--text2);margin-bottom:10px">All-time progress 🏅</div>
-    ${renderLB(allTime,true,true)}
-    ${trophyExplainer}`;
-}
-
-// MARK COMPLETE
-async function markComplete(sheet,rowIndex){
-  showSaving(true);
-  await apiCall('action=complete&sheet='+sheet+'&row='+rowIndex);
-  await loadAll();
-  showSaving(false);
-}
-
-// DELETE
-function askDelete(sheet,rowIndex){
-  pendingDelete={sheet,rowIndex};
-  document.getElementById('del-modal').style.display='flex';
-}
-async function confirmDelete(){
-  document.getElementById('del-modal').style.display='none';
-  if(!pendingDelete)return;
-  showSaving(true);
-  await apiCall('action=delete&sheet='+pendingDelete.sheet+'&row='+pendingDelete.rowIndex);
-  await loadAll();
-  showSaving(false);
-  pendingDelete=null;
-}
-
-// SUBMIT PRACTICE
-async function submitPractice(){
-  const date=document.getElementById('pf-date').value;
-  const slot=document.getElementById('pf-slot').value;
-  const coach=getCoachValue('pf-coach','pf-coach-other');
-  const client=document.getElementById('pf-client').value.trim();
-  const obs=getObsValue('pf');
-  const sessionNum=document.getElementById('pf-session-num').value;
-  const transcript=document.getElementById('pf-transcript').value;
-  if(!date||!slot||!coach||!client){showMsg('p-msg','err','Date, slot, coach and client are required.');return;}
-  const btn=document.getElementById('p-submit-btn');
-  btn.disabled=true;btn.textContent='Saving...';
-  showMsg('p-msg','info','Saving to sheet...');
-  const row=[date,slot,coach,client,obs,sessionNum,transcript,'Booked','',new Date().toISOString()];
-  const result=await apiCallWithResponse('action=add&sheet=practice&row='+encodeURIComponent(JSON.stringify(row)));
-  await loadAll();
-  if(result&&result.status==='duplicate'){showMsg('p-msg','err','This session already exists (same date, slot and coach).');btn.disabled=false;btn.textContent='Book session';return;}
-  showMsg('p-msg','ok','Session booked! ✓');
-  document.getElementById('pf-client').value='';
-  initObs('pf', []);
-  document.getElementById('pf-session-num').value='';
-  document.getElementById('pf-transcript').value='No';
-  document.getElementById('pf-session-num').value='';
-  document.getElementById('pf-transcript').value='No';
-  btn.disabled=false;btn.textContent='Book session';
-}
-
-// SUBMIT COACHING
 async function submitCoaching(){
   const date=document.getElementById('cf-date').value;
   const slot=document.getElementById('cf-slot').value;
@@ -1104,6 +901,7 @@ async function submitCoaching(){
   const result=await apiCallWithResponse('action=add&sheet=coaching&row='+encodeURIComponent(JSON.stringify(row)));
   await loadAll();
   if(result&&result.status==='duplicate'){showMsg('c-msg','err','This session already exists (same date, slot and coach).');btn.disabled=false;btn.textContent='Book session';return;}
+  if(result&&result.status==='locked'){showMsg('c-msg','err','Locked: submit your milestone at session '+result.at+' and wait for approval before logging more sessions.');btn.disabled=false;btn.textContent='Book session';return;}
   showMsg('c-msg','ok','Session booked! ✓');
   document.getElementById('cf-client-name').value='';
   document.getElementById('cf-client-phone').value='';
@@ -1388,7 +1186,7 @@ function buildForms(){
   document.getElementById('cf-date').value=today;
   document.getElementById('pf-coach').value=currentMember;
   document.getElementById('pf-session-num').addEventListener('change',function(){
-    document.getElementById('pf-transcript-group').style.display=this.value==='4'?'flex':'none';
+    document.getElementById('pf-transcript-group').style.display='none';
   });
 }
 
@@ -1477,6 +1275,8 @@ startApp();
       <span style="font-size:13px;color:var(--text2)">Selected:</span>
       <input id="adm-bulk-cohort" placeholder="Cohort" class="adm-in" style="width:140px" list="adm-cohorts">
       <button onclick="adminBulkCohort()" class="switch-btn">Set cohort for selected</button>
+      <button onclick="adminBulkDone('Yes')" class="switch-btn">Mark practice done</button>
+      <button onclick="adminBulkDone('')" class="switch-btn">Mark still practising</button>
     </div>
     <div id="adm-list"></div>
   </div>
@@ -1505,7 +1305,7 @@ function renderAdmin(){
   document.getElementById('adm-list').innerHTML=`<div style="font-size:12px;color:var(--text3);margin-bottom:4px">${ADM.length} people</div>`+sorted.map(m=>`
     <div class="adm-row">
       <input type="checkbox" class="adm-chk" value="${m.row}">
-      <div class="who"><div><b>${esc(m.name)}</b> ${m.role==='DHS'?'<span class="adm-tag">Reviewer</span>':''}</div>
+      <div class="who"><div><b>${esc(m.name)}</b> ${m.role==='DHS'?'<span class="adm-tag">Reviewer</span>':(m.practiceDone?'<span class="adm-tag" style="background:#E6F5EE;color:#1A7F4B">Practice done</span>':'<span class="adm-tag" style="background:#FEF3E2;color:#92530A">Practising</span>')}</div>
       <div style="font-size:12px;color:var(--text2)">${esc(m.email)||'<span style="color:#B91C1C">no email: cannot sign in</span>'}</div></div>
       <span class="adm-tag" style="background:#F3F4F6;color:#374151">${esc(m.cohort)||'No cohort'}</span>
       <button class="switch-btn" onclick="adminEdit(${m.row})">Edit</button>
@@ -1539,6 +1339,13 @@ async function adminRemove(row){
   if(!r||r.status!=='ok'){admMsg((r&&r.message)||'Could not remove.',true);return;}
   admMsg((m?m.name:'Coach')+' removed. Their past sessions stay in the history.');await adminLoad();loadAll();
 }
+async function adminBulkDone(val){
+  const rows=[...document.querySelectorAll('.adm-chk:checked')].map(c=>c.value);
+  if(!rows.length){admMsg('Tick the coaches first.',true);return;}
+  const r=await admCall('action=setpracticedone&value='+val+'&rows='+encodeURIComponent(JSON.stringify(rows)));
+  if(!r||r.status!=='ok'){admMsg('Could not update.',true);return;}
+  admMsg(rows.length+(val?' marked as practice done.':' marked as still practising.'));await adminLoad();
+}
 async function adminBulkCohort(){
   const rows=[...document.querySelectorAll('.adm-chk:checked')].map(c=>c.value);
   const cohort=document.getElementById('adm-bulk-cohort').value.trim();
@@ -1559,7 +1366,7 @@ function rebuildMemberDropdowns(){
       <div style="font-size:18px;font-weight:700">My availability</div>
       <button class="switch-btn" onclick="closeAvail()">Close</button>
     </div>
-    <div style="font-size:13px;color:var(--text2);margin-bottom:12px">Tick every time you can practise each week. Every Thursday evening the tracker plans next week’s sessions from this and emails you. The more you tick, the faster you finish.</div>
+    <div id="avail-intro" style="font-size:13px;color:var(--text2);margin-bottom:12px">Tick every time you can practise each week. Every Thursday evening the tracker plans next week’s sessions from this and emails you. The more you tick, the faster you finish.</div>
     <div id="avail-grid"></div>
     <button onclick="saveAvail()" id="avail-save" style="margin-top:14px;width:100%;padding:12px;border:none;border-radius:10px;background:var(--accent);color:#fff;font-size:15px;font-weight:600;cursor:pointer">Save</button>
     <div id="avail-msg" style="font-size:13px;text-align:center;margin-top:8px;min-height:18px"></div>
@@ -1575,6 +1382,9 @@ function avMsg(t,err){const el=document.getElementById('avail-msg');el.textConte
 async function openAvail(){
   document.getElementById('avail-panel').style.display='block';avMsg('Loading...');
   const r=await admCall('action=getavailability');const av=(r&&r.availability)||{};
+  document.getElementById('avail-intro').textContent=(r&&r.practiceDone)
+    ?'You’ve finished your practice sessions. Tick times only if you’d like to help new coaches as client or observer. Leave it empty and you won’t be scheduled.'
+    :'Tick every time you can practise each week. Every Thursday evening the tracker plans next week’s sessions from this and emails you. The more you tick, the faster you finish.';
   document.getElementById('avail-grid').innerHTML='<table class="av-t"><tr><th></th>'+AV_SLOTS.map(x=>`<th>${x.replace(':00','').replace(':00','')}</th>`).join('')+'</tr>'+
     AV_DAYS.map(([k,l])=>`<tr><td>${l}</td>`+AV_SLOTS.map(sl=>`<td><input type="checkbox" class="av-c" data-d="${k}" data-s="${sl}" ${(av[k]||[]).includes(sl)?'checked':''}></td>`).join('')+'</tr>').join('')+'</table>';
   avMsg(r?'':'Could not load. Try again.',!r);
@@ -1592,7 +1402,7 @@ function schedHtml(p){
   const line=(label,arr)=>arr&&arr.length?`<div style="margin-top:6px"><b>${label}:</b> ${arr.map(esc).join(', ')}</div>`:'';
   return `<div><b>${p.sessions.length} sessions</b>, ${p.weekStart} to ${p.weekEnd}</div>`+
     (rows?`<table class="av-t" style="margin-top:6px"><tr><th>Day</th><th>Time</th><th>Coach</th><th>Client</th><th>Observer</th></tr>${rows}</table>`:'')+
-    line('Not placed this week',p.notPlaced)+line('No availability yet',p.noAvailability)+line('Finished all 9',p.finished);
+    (p.noTrainees?'<div style="margin-top:6px">No coaches are in practice right now, so nothing to plan.</div>':'')+line('Helpers (finished coaches)',p.helpersUsed)+line('Not placed this week',p.notPlaced)+line('Still need to tick availability',p.noAvailability);
 }
 async function schedPreview(){
   const out=document.getElementById('sched-out');out.textContent='Planning...';
