@@ -1249,7 +1249,7 @@ async function submitBulk(){
     d.setDate(fromD.getDate()+Math.round(i*step));
     const dateStr=d.toISOString().split('T')[0];
     const row=[dateStr,'4:00–5:00 PM',currentMember,client,'','','','Complete',new Date().toISOString()];
-    const res=await apiCall('action=add&sheet=coaching&row='+encodeURIComponent(JSON.stringify(row)));
+    const res=await apiCallWithResponse('action=add&sheet=coaching&row='+encodeURIComponent(JSON.stringify(row)));
     if(res&&res.status==='locked'){lockedAt=res.at;break;}
     if(res&&res.status==='ok')added++;else if(res&&res.status==='duplicate')dup++;
   }

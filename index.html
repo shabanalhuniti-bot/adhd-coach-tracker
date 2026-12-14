@@ -1243,15 +1243,20 @@ async function submitBulk(){
   const toD=new Date(to);
   const totalDays=Math.max(1,Math.round((toD-fromD)/(1000*60*60*24)));
   const step=totalDays/count;
+  let added=0,dup=0,lockedAt=null;
   for(let i=0;i<count;i++){
     const d=new Date(fromD);
     d.setDate(fromD.getDate()+Math.round(i*step));
     const dateStr=d.toISOString().split('T')[0];
     const row=[dateStr,'4:00–5:00 PM',currentMember,client,'','','','Complete',new Date().toISOString()];
-    await apiCall('action=add&sheet=coaching&row='+encodeURIComponent(JSON.stringify(row)));
+    const res=await apiCallWithResponse('action=add&sheet=coaching&row='+encodeURIComponent(JSON.stringify(row)));
+    if(res&&res.status==='locked'){lockedAt=res.at;break;}
+    if(res&&res.status==='ok')added++;else if(res&&res.status==='duplicate')dup++;
   }
   await loadAll();
-  showMsg('bulk-msg','ok',count+' sessions added successfully! ✓');
+  btn.disabled=false;btn.textContent='Add sessions';
+  if(lockedAt){showMsg('bulk-msg','err',added+' sessions added. Stopped at session '+lockedAt+': submit your milestone and wait for approval before adding more.');return;}
+  showMsg('bulk-msg','ok',added+' sessions added successfully! ✓'+(dup?' ('+dup+' skipped, already logged on the same date)':''));
   document.getElementById('bulk-count').value='';
   document.getElementById('bulk-from').value='';
   document.getElementById('bulk-to').value='';
@@ -1446,7 +1451,7 @@ async function verifyCode(){
 }
 async function signOut(tellServer){
   if(tellServer&&TOKEN){try{await fetch(API+'?action=logout'+tok());}catch(e){}}
-  TOKEN=null;IS_ADMIN=false;showAdminBtn();closeAdmin();try{closeAvail();}catch(e){}try{localStorage.removeItem(TOKEN_KEY);}catch(e){}
+  TOKEN=null;IS_ADMIN=false;REVIEW_MODE=false;showAdminBtn();closeAdmin();try{closeAvail();}catch(e){}try{localStorage.removeItem(TOKEN_KEY);}catch(e){}
   switchMember();
 }
 async function startApp(){
