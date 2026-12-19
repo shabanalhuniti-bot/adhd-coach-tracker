@@ -1489,6 +1489,13 @@ startApp();
       </div>
     </div>
     <div style="border:1px solid var(--border2);border-radius:12px;padding:12px;margin-bottom:16px">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+        <div><div style="font-weight:600">Availability dashboard</div><div style="font-size:13px;color:var(--text2)">Who is free each evening, from what coaches ticked.</div></div>
+        <div style="display:flex;gap:6px"><button class="switch-btn" id="av-f-p" onclick="avDash('p')">Practising</button><button class="switch-btn" id="av-f-a" onclick="avDash('a')">Everyone</button></div>
+      </div>
+      <div id="av-dash" style="margin-top:10px"></div>
+    </div>
+    <div style="border:1px solid var(--border2);border-radius:12px;padding:12px;margin-bottom:16px">
       <div style="font-weight:600;margin-bottom:4px">Weekly scheduler</div>
       <div style="font-size:13px;color:var(--text2);margin-bottom:8px">Runs by itself every Thursday at 8 PM for the next Saturday–Friday. You can preview it any time, or run it now.</div>
       <div style="display:flex;gap:8px;flex-wrap:wrap">
@@ -1517,6 +1524,34 @@ function showAdminBtn(){const b=document.getElementById('admin-btn');if(b)b.styl
 function admMsg(t,err){const el=document.getElementById('admin-msg');el.textContent=t||'';el.style.color=err?'#B91C1C':'#1A7F4B';}
 function closeAdmin(){const p=document.getElementById('admin-panel');if(p)p.style.display='none';}
 async function admCall(q){try{const r=await fetch(API+'?'+q+tok()).then(x=>x.json());if(r&&r.status==='unauthorized'){signOut();return null;}return r;}catch(e){return null;}}
+
+// ─── AVAILABILITY DASHBOARD (admin) ───
+let AV_FILTER='p';
+function avDash(f){
+  if(f)AV_FILTER=f;
+  ['p','a'].forEach(k=>{const b=document.getElementById('av-f-'+k);if(b){b.style.background=AV_FILTER===k?'var(--accent)':'';b.style.color=AV_FILTER===k?'#fff':'';b.style.borderColor=AV_FILTER===k?'var(--accent)':'';}});
+  const el=document.getElementById('av-dash');if(!el)return;
+  const days=[['Sat','Saturday'],['Sun','Sunday'],['Mon','Monday'],['Tue','Tuesday'],['Wed','Wednesday'],['Thu','Thursday'],['Fri','Friday']];
+  const slots=[['5:00–6:00 PM','5–6 PM'],['6:00–7:00 PM','6–7 PM'],['7:00–8:00 PM','7–8 PM']];
+  const people=(ADM||[]).filter(m=>m.role!=='DHS'&&m.role!=='Reviewer'&&(AV_FILTER==='a'||!m.practiceDone));
+  const none=people.filter(m=>!m.availability||!Object.keys(m.availability).length);
+  let max=1;const cell={};
+  days.forEach(([d])=>slots.forEach(([s])=>{const who=people.filter(m=>m.availability&&(m.availability[d]||[]).indexOf(s)>=0);cell[d+s]=who;max=Math.max(max,who.length);}));
+  const chip=m=>`<span style="display:inline-block;margin:2px 3px 0 0;padding:2px 8px;border-radius:999px;font-size:11px;${m.practiceDone?'background:#F3F4F6;color:#6B7280':'background:#DBEAFE;color:#1E40AF;font-weight:600'}">${esc_(m.name)}</span>`;
+  let h=`<div style="overflow-x:auto"><table style="width:100%;border-collapse:separate;border-spacing:4px;font-size:13px"><tr><th></th>${slots.map(s=>`<th style="font-weight:600;color:var(--text2);text-align:left;padding:2px 6px">${s[1]}</th>`).join('')}</tr>`;
+  days.forEach(([d,name])=>{
+    h+=`<tr><td style="font-weight:600;padding-right:6px;white-space:nowrap;vertical-align:top;padding-top:8px">${name}</td>`;
+    slots.forEach(([s])=>{const who=cell[d+s],n=who.length,a=n?0.12+0.5*n/max:0,tr=who.filter(m=>!m.practiceDone).length;
+      h+=`<td style="vertical-align:top;border-radius:10px;padding:6px 8px;min-width:120px;background:${n?`rgba(43,89,224,${a.toFixed(2)})`:'var(--bg2,#F6F4EE)'}">
+        <div style="font-weight:700;font-size:15px;color:${a>0.4?'#fff':'var(--text)'}">${n}${n&&AV_FILTER==='a'&&tr<n?` <span style="font-weight:500;font-size:11px">(${tr} practising)</span>`:''}${n>=3&&tr>=1?' ✓':''}</div>
+        <div>${who.map(chip).join('')}</div></td>`;});
+    h+='</tr>';});
+  h+='</table></div>';
+  h+=`<div style="font-size:12px;color:var(--text2);margin-top:6px">✓ = enough people for a session (coach, client and observer). <span style="background:#DBEAFE;color:#1E40AF;padding:1px 6px;border-radius:999px">Blue</span> = still practising, <span style="background:#F3F4F6;color:#6B7280;padding:1px 6px;border-radius:999px">grey</span> = finished, can help.</div>`;
+  h+=none.length?`<div style="margin-top:10px;padding:10px;border-radius:10px;background:#FEF3C7;color:#92400E;font-size:13px"><b>No times ticked (${none.length}):</b> ${none.map(m=>esc_(m.name)).join(', ')}</div>`:`<div style="margin-top:10px;font-size:13px;color:#047857">Everyone has ticked their times.</div>`;
+  el.innerHTML=people.length?h:'<div style="font-size:13px;color:var(--text2)">No coaches to show.</div>';
+}
+function esc_(s){return String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
 async function openAdmin(){document.getElementById('admin-panel').style.display='block';admMsg('Loading...');await adminLoad();admMsg('');}
 async function adminLoad(){
   const r=await admCall('action=listmembers');
@@ -1525,6 +1560,7 @@ async function adminLoad(){
 }
 function esc(t){return String(t||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 function renderAdmin(){
+  try{avDash();}catch(e){}
   const cohorts=[...new Set(ADM.map(m=>m.cohort).filter(Boolean))].sort();
   document.getElementById('adm-cohorts').innerHTML=cohorts.map(c=>`<option value="${esc(c)}">`).join('');
   const sorted=[...ADM].sort((a,b)=>String(a.cohort||'~').localeCompare(String(b.cohort||'~'))||String(a.name).localeCompare(String(b.name)));
