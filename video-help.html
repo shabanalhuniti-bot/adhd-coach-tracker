@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How to share your session video · Coaching Tracker</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#F6F4EE;--card:#FBFAF6;--ink:#14213D;--soft:#4A5568;--line:#E2DDD0;--accent:#2B59E0;--tint:#EEF2FD}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 'DM Sans',Arial,sans-serif}
+.wrap{max-width:680px;margin:0 auto;padding:28px 18px 60px}
+.eyebrow{font-size:13px;font-weight:700;letter-spacing:2px;text-transform:uppercase;color:var(--accent);margin:0 0 6px}
+h1{font-size:30px;line-height:1.15;margin:0 0 10px}
+.lead{color:var(--soft);margin:0 0 22px}
+.rules{background:var(--tint);border:1px solid #CBD7FA;border-radius:16px;padding:16px 18px;margin-bottom:24px}
+.rules .rt{display:block;margin-bottom:6px;font-weight:700}
+.rules ul{margin:0;padding-left:20px;color:var(--soft)}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}
+.tab{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:9px 16px;font:500 15px 'DM Sans',Arial,sans-serif;cursor:pointer}
+.tab[aria-selected="true"]{background:var(--accent);border-color:var(--accent);color:#fff}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:20px}
+.panel[hidden]{display:none}
+.panel h2{font-size:21px;margin:0 0 4px}
+.panel .note{color:var(--soft);font-size:14px;margin:0 0 16px}
+ol.steps{list-style:none;counter-reset:s;margin:0;padding:0}
+ol.steps li{counter-increment:s;position:relative;padding:0 0 16px 46px}
+ol.steps li::before{content:counter(s);position:absolute;left:0;top:0;width:32px;height:32px;border-radius:50%;background:var(--accent);color:#fff;font-weight:700;display:flex;align-items:center;justify-content:center;font-size:15px}
+ol.steps li b{color:var(--ink)}
+ol.steps li span{color:var(--soft)}
+.check{margin-top:4px;padding:12px 14px;border-radius:12px;background:#ECFDF5;color:#065F46;font-size:15px}
+.last{margin-top:24px;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px 20px}
+.last h3{margin:0 0 8px;font-size:18px}
+.last ol{margin:0;padding-left:20px;color:var(--soft)}
+.foot{margin-top:24px;color:var(--soft);font-size:14px;text-align:center}
+.foot a{color:var(--accent)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <p class="eyebrow">Coaching Tracker · Help</p>
+  <h1>How to share your session video</h1>
+  <p class="lead">Upload your recording to one of these four places, copy its link, and paste it in the tracker. Pick the one you already use.</p>
+
+  <div class="rules">
+    <span class="rt">Before you start</span>
+    <ul>
+      <li>The link must open for <b>anyone with the link</b>. Dr. Huda doesn't need to sign in.</li>
+      <li>Keep the video until it has been reviewed. Don't delete it or change the sharing.</li>
+      <li>The transcript is uploaded separately in the tracker, as a file.</li>
+    </ul>
+  </div>
+
+  <div class="tabs" role="tablist">
+    <button class="tab" role="tab" aria-selected="true" aria-controls="p-drive" id="t-drive">Google Drive</button>
+    <button class="tab" role="tab" aria-selected="false" aria-controls="p-onedrive" id="t-onedrive">OneDrive</button>
+    <button class="tab" role="tab" aria-selected="false" aria-controls="p-dropbox" id="t-dropbox">Dropbox</button>
+    <button class="tab" role="tab" aria-selected="false" aria-controls="p-youtube" id="t-youtube">YouTube (unlisted)</button>
+  </div>
+
+  <section class="panel" role="tabpanel" id="p-drive" aria-labelledby="t-drive">
+    <h2>Google Drive</h2>
+    <p class="note">Free with any Gmail account. Works on a computer or with the Google Drive app on your phone.</p>
+    <ol class="steps">
+      <li><b>Open Google Drive.</b> <span>Go to drive.google.com, or open the Drive app.</span></li>
+      <li><b>Upload the video.</b> <span>Click <b>+ New</b> → <b>File upload</b> (on the phone: tap <b>+</b> → <b>Upload</b>) and choose your recording. Wait until the upload finishes.</span></li>
+      <li><b>Open sharing.</b> <span>Right-click the video → <b>Share</b> → <b>Share</b> (on the phone: tap <b>⋮</b> next to it → <b>Share</b>).</span></li>
+      <li><b>Open it to anyone with the link.</b> <span>Under <b>General access</b>, change <b>Restricted</b> to <b>Anyone with the link</b>, with the role <b>Viewer</b>.</span></li>
+      <li><b>Copy the link.</b> <span>Click <b>Copy link</b>, then <b>Done</b>.</span></li>
+    </ol>
+    <div class="check">Your link starts with <b>https://drive.google.com/</b></div>
+  </section>
+
+  <section class="panel" role="tabpanel" id="p-onedrive" aria-labelledby="t-onedrive" hidden>
+    <h2>OneDrive</h2>
+    <p class="note">Free with a Microsoft or Outlook account. Works on a computer or with the OneDrive app.</p>
+    <ol class="steps">
+      <li><b>Open OneDrive.</b> <span>Go to onedrive.com and sign in, or open the OneDrive app.</span></li>
+      <li><b>Upload the video.</b> <span>Click <b>+ Add new</b> (or <b>Upload</b>) → <b>Files upload</b> and choose your recording. Wait until it finishes.</span></li>
+      <li><b>Open sharing.</b> <span>Select the video and click <b>Share</b>.</span></li>
+      <li><b>Open it to anyone with the link.</b> <span>Open the link settings (the gear or the line under the title) and choose <b>Anyone</b>. Make sure editing is off, so it is view only.</span></li>
+      <li><b>Copy the link.</b> <span>Click <b>Copy link</b>.</span></li>
+    </ol>
+    <div class="check">Your link starts with <b>https://1drv.ms/</b> or <b>https://onedrive.live.com/</b></div>
+  </section>
+
+  <section class="panel" role="tabpanel" id="p-dropbox" aria-labelledby="t-dropbox" hidden>
+    <h2>Dropbox</h2>
+    <p class="note">Free with a Dropbox account. Works on a computer or with the Dropbox app.</p>
+    <ol class="steps">
+      <li><b>Open Dropbox.</b> <span>Go to dropbox.com and sign in, or open the Dropbox app.</span></li>
+      <li><b>Upload the video.</b> <span>Click <b>Upload</b> → <b>Files</b> (on the phone: tap <b>+</b> → <b>Upload files</b>) and choose your recording. Wait until it finishes.</span></li>
+      <li><b>Open sharing.</b> <span>Hover over the video and click <b>Share</b> (on the phone: tap <b>⋯</b> → <b>Share</b>).</span></li>
+      <li><b>Open it to anyone with the link.</b> <span>Check the link setting says <b>Anyone with this link can view</b>.</span></li>
+      <li><b>Copy the link.</b> <span>Click <b>Copy link</b> (or <b>Create link</b>, then <b>Copy link</b>).</span></li>
+    </ol>
+    <div class="check">Your link starts with <b>https://www.dropbox.com/</b></div>
+  </section>
+
+  <section class="panel" role="tabpanel" id="p-youtube" aria-labelledby="t-youtube" hidden>
+    <h2>YouTube, unlisted</h2>
+    <p class="note">Unlisted means the video doesn't appear in search or on your channel. Only people with the link can watch it. You need a YouTube channel (free with a Google account).</p>
+    <ol class="steps">
+      <li><b>Open YouTube Studio.</b> <span>Go to studio.youtube.com, or open the YouTube app.</span></li>
+      <li><b>Upload the video.</b> <span>Click <b>Create</b> → <b>Upload videos</b> (on the phone: tap <b>+</b> → <b>Upload a video</b>) and choose your recording.</span></li>
+      <li><b>Fill in the basics.</b> <span>Give it a title, for example <i>Practice session · your name · date</i>. Under audience, choose <b>No, it's not made for kids</b>. Click <b>Next</b> until you reach <b>Visibility</b>.</span></li>
+      <li><b>Choose Unlisted.</b> <span>Select <b>Unlisted</b>. Never <b>Public</b>: this is a private coaching session.</span></li>
+      <li><b>Copy the link.</b> <span>Copy the video link shown on that screen, then click <b>Save</b>.</span></li>
+    </ol>
+    <div class="check">Your link starts with <b>https://youtu.be/</b> or <b>https://www.youtube.com/</b></div>
+  </section>
+
+  <div class="last">
+    <h3>Then, in the tracker</h3>
+    <ol>
+      <li>Open the session (or the milestone) and choose <b>Video link</b>.</li>
+      <li>Paste the link.</li>
+      <li>Upload the transcript file and press <b>Submit</b>.</li>
+    </ol>
+  </div>
+
+  <p class="foot">Stuck? Message Shaban on WhatsApp: <a href="https://wa.me/971544466900">+971 54 446 6900</a></p>
+</div>
+<script>
+document.querySelectorAll('.tab').forEach(function(t){
+  t.addEventListener('click',function(){
+    document.querySelectorAll('.tab').forEach(function(x){x.setAttribute('aria-selected','false');});
+    document.querySelectorAll('.panel').forEach(function(p){p.hidden=true;});
+    t.setAttribute('aria-selected','true');
+    document.getElementById(t.getAttribute('aria-controls')).hidden=false;
+  });
+});
+</script>
+</body>
+</html>
