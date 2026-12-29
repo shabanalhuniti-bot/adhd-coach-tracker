@@ -214,6 +214,7 @@ select:focus,input:focus{outline:none;border-color:var(--accent);}
   <!-- JOURNEY -->
   <div id="screen-journey" class="screen active">
     <div id="journey-hero" class="journey-hero"></div>
+    <div id="assess-todo"></div>
     <div id="streak-area"></div>
     <div id="stage1-card"></div>
     <div id="stage2-card"></div>
@@ -245,7 +246,7 @@ select:focus,input:focus{outline:none;border-color:var(--accent);}
             <div class="input-hint">Type any name — group members or external</div>
           </div>
           <div class="form-group full">
-            <label>Observer(s) — optional</label>
+            <label>Observer(s) — fills in the assessment</label>
             <div class="obs-selector" id="pf-obs-selector">
               <div class="obs-tags" id="pf-obs-tags" onclick="focusObsInput('pf-obs-input')">
                 <input class="obs-search-input" id="pf-obs-input" placeholder="Search or type a name..." autocomplete="off"
@@ -452,6 +453,11 @@ let milestonesData=[];
 let REVIEW_MODE=false;
 let MS_PLAN=[{n:1,at:10,phase:'LDPA phase 1'},{n:2,at:25,phase:'LDPA phase 2'},{n:3,at:50,phase:'LDPA phase 3'},{n:4,at:60,phase:'ICF phase 1'},{n:5,at:75,phase:'ICF phase 2'},{n:6,at:100,phase:'ICF phase 3'}];
 let practiceSessions=[],coachingSessions=[];
+let assessmentsData=[],ASSESS_FROM='2026-12-28';
+// A practice session counts when it is complete and its observer has submitted the assessment.
+function assessedBy(s){return (s.observers||[]).filter(o=>s.id&&assessmentsData.some(a=>a.id===s.id&&a.observer===o&&a.status==='Submitted'));}
+function needsAssessment(s){return !!s.observers&&s.date>=ASSESS_FROM&&!assessedBy(s).length;}
+function counts(s){return s.status==='Complete'&&!needsAssessment(s);}
 let pendingDelete=null;
 
 // HELPERS
@@ -492,6 +498,7 @@ async function loadAll(){
       date:String(r[0]).split('T')[0],
       slot:r[1],coach:r[2],client:r[3],
       observers:r[4]?String(r[4]).split(',').map(s=>s.trim()).filter(Boolean):[],
+      id:r[10]||'',
       sessionNum:String(r[5]||''),
       transcript:r[6]||'No',
       hudaApproved:parseApproval(r[7]),
@@ -513,6 +520,7 @@ async function loadAll(){
     milestonesData=raw.milestones||[];if(raw.milestonePlan)MS_PLAN=raw.milestonePlan;
     const newList=membersData.filter(m=>m.role!=='DHS'&&m.role!=='Reviewer').map(m=>m.name);
     if(newList.length&&newList.join('|')!==MEMBERS.join('|')){MEMBERS=newList;if(currentMember)try{rebuildMemberDropdowns();}catch(e){}}
+    assessmentsData=raw.assessments||[];if(raw.assessFrom)ASSESS_FROM=raw.assessFrom;
     // Checkpoints: A=Coach B=Checkpoint C=Transcript D=Report E=Status F=SubmittedDate G=ReviewedDate
     const cpRaw=raw.checkpoints||[];
     checkpointsData=cpRaw.slice(1).filter(r=>r[0]).map(r=>({coach:r[0],checkpoint:parseInt(r[1]),transcript:r[2]||'',report:r[3]||'',status:r[4]||'',submittedDate:r[5]||'',reviewedDate:r[6]||''}));
@@ -590,7 +598,7 @@ function switchMember(){
 
 // STATS
 function getMemberStats(name){
-  const donePractice=practiceSessions.filter(s=>s.status==='Complete');
+  const donePractice=practiceSessions.filter(counts);
   const coachSessions=donePractice.filter(s=>s.coach===name).length;
   const clientSessions=donePractice.filter(s=>s.client===name).length;
   const obsSessions=donePractice.filter(s=>s.observers.includes(name)).length;
@@ -649,6 +657,7 @@ function updateTopStage(){
 
 // JOURNEY
 function renderJourney(){
+  renderAssessTodo();
   if(currentRole==='DHS'||REVIEW_MODE){renderDHSDashboard();return;}
   const stats=getMemberStats(currentMember);
   const stage=getStage(stats);
@@ -898,8 +907,9 @@ let SCOPE_ALL=true;
 function isAdm(){try{return IS_ADMIN===true;}catch(e){return false;}}
 function setScope(all){SCOPE_ALL=all;renderSessions();}
 function renderSessions(){
-  const everyone=isAdm()&&SCOPE_ALL;
-  document.getElementById('sess-scope').style.display=isAdm()?'':'none';
+  const canAll=isAdm()||currentRole==='DHS';
+  const everyone=canAll&&SCOPE_ALL;
+  document.getElementById('sess-scope').style.display=canAll?'':'none';
   document.getElementById('scope-all').classList.toggle('active',SCOPE_ALL);
   document.getElementById('scope-mine').classList.toggle('active',!SCOPE_ALL);
   const byDate=(a,b)=>(a.date+a.slot).localeCompare(b.date+b.slot);
@@ -919,12 +929,14 @@ function renderSessions(){
         ${everyone&&s.observers.length?`<span class="srb srb-obs">👁 ${s.observers.join(', ')}</span>`:''}
         ${s.sessionNum?`<span class="srb srb-session">Session ${s.sessionNum}</span>`:''}
         <span class="srb ${s.status==='Complete'?'srb-complete':'srb-booked'}">${s.status}</span>
+        ${assessTag(s)}
       </div>
       <div class="session-actions">
-        ${s.status!=='Complete'?`<button class="sa-btn sa-mark" onclick="markComplete('practice',${s.rowIndex})">Mark complete</button>`:''}
+        ${assessButtons(s)}
+        ${!isAdm()&&!myRole?'':s.status!=='Complete'?`<button class="sa-btn sa-mark" onclick="markComplete('practice',${s.rowIndex})">Mark complete</button>`:''}
         ${!s.observers.includes(currentMember)&&s.coach!==currentMember&&s.client!==currentMember?`<button class="sa-btn" style="background:var(--purple-bg);color:var(--purple)" onclick="joinAsObserver(${s.rowIndex})">Join as observer</button>`:''}
-        <button class="sa-btn" style="background:var(--accent-bg);color:var(--accent)" onclick="openEditPractice(${s.rowIndex})">Edit</button>
-        <button class="sa-btn sa-del" onclick="askDelete('practice',${s.rowIndex})">Delete</button>
+        ${!isAdm()&&!myRole?'':`<button class="sa-btn" style="background:var(--accent-bg);color:var(--accent)" onclick="openEditPractice(${s.rowIndex})">Edit</button>
+        <button class="sa-btn sa-del" onclick="askDelete('practice',${s.rowIndex})">Delete</button>`}
       </div>
     </div>`;
   }).join(''):'<div class="empty-state">No practice sessions yet</div>';
@@ -951,7 +963,7 @@ function renderSessions(){
 // LEADERBOARD
 // TROPHIES — auto-calculated from session data
 function getMonthlyTrophies(){
-  const allSessions=[...practiceSessions,...coachingSessions].filter(s=>s.status==='Complete');
+  const allSessions=[...practiceSessions,...coachingSessions].filter(counts);
   const months=new Map();
   allSessions.forEach(s=>{
     const d=toDay(s.date);
@@ -1023,14 +1035,14 @@ function renderLeaderboard(){
   const trophies=getMonthlyTrophies();
   const allTime=MEMBERS.map((m,i)=>{
     const stats=getMemberStats(m);
-    const score=allSessions.filter(s=>s.coach===m&&s.status==='Complete').length;
+    const score=allSessions.filter(s=>s.coach===m&&counts(s)).length;
     const myTrophies=trophies[m]||[];
     const podiumStreak=getPodiumStreak(myTrophies);
     return{name:m,colorIdx:i,score,goal:stats.goal,track:stats.track,streak:getStreak(m),level:getLevel(score),trophies:myTrophies,podiumStreak};
   }).sort((a,b)=>b.score-a.score);
   const monthly=MEMBERS.map((m,i)=>({
     name:m,colorIdx:i,
-    score:allSessions.filter(s=>s.coach===m&&s.status==='Complete'&&toDay(s.date)>=mStart).length
+    score:allSessions.filter(s=>s.coach===m&&counts(s)&&toDay(s.date)>=mStart).length
   })).sort((a,b)=>b.score-a.score);
 
   const renderLB=(data,showExtra,showGoal)=>{
@@ -1105,6 +1117,7 @@ async function submitPractice(){
   const sessionNum=document.getElementById('pf-session-num').value;
   const transcript=document.getElementById('pf-transcript').value;
   if(!date||!slot||!coach||!client){showMsg('p-msg','err','Date, slot, coach and client are required.');return;}
+  if(!hasMemberObserver(obs)){showMsg('p-msg','err','Choose an observer from the group. They fill in the assessment, so the session can count.');return;}
   const btn=document.getElementById('p-submit-btn');
   btn.disabled=true;btn.textContent='Saving...';
   showMsg('p-msg','info','Saving to sheet...');
@@ -1180,6 +1193,7 @@ async function saveEditPractice(){
   const transcript=document.getElementById('ep-transcript').value;
   const status=document.getElementById('ep-status').value;
   if(!date||!slot||!coach||!client){showMsg('edit-p-msg','err','Date, slot, coach and client required.');return;}
+  if(date>=ASSESS_FROM&&!hasMemberObserver(obs)){showMsg('edit-p-msg','err','Choose an observer from the group. They fill in the assessment, so the session can count.');return;}
   const btn=document.getElementById('ep-save-btn');
   btn.disabled=true;btn.textContent='Saving...';
   const row=[date,slot,coach,client,obs,sessionNum,transcript,session?session.hudaApproved?'Approved':'':'',status];
@@ -1708,5 +1722,132 @@ async function schedRun(){
   out.innerHTML='<div style="color:#1A7F4B;font-weight:600">Published. '+r.emailsSent+' emails sent.</div>'+schedHtml(r);loadAll();
 }
 </script>
+<div id="as-panel" style="display:none;position:fixed;inset:0;background:var(--bg);z-index:300;overflow:auto">
+  <div id="as-top" style="position:sticky;top:0;background:var(--bg);border-bottom:1px solid var(--border2);z-index:2">
+    <div style="max-width:640px;margin:0 auto;padding:12px 16px">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><div style="font-size:17px;font-weight:700">Coach assessment</div><button class="switch-btn" onclick="closeAssess()">Close</button></div>
+      <div style="display:flex;justify-content:space-between;gap:10px;font-size:12px;color:var(--text2);margin-top:6px"><span id="as-count"></span><span id="as-save" aria-live="polite"></span></div>
+      <div style="height:5px;background:var(--surface2);border-radius:3px;margin-top:5px;overflow:hidden"><div id="as-bar" style="height:100%;width:0;background:var(--accent)"></div></div>
+    </div>
+  </div>
+  <div id="as-body" style="max-width:640px;margin:0 auto;padding:14px 16px 60px"></div>
+</div>
+<style>
+.as-card{background:var(--surface);border:1px solid var(--border2);border-radius:var(--radius);padding:14px;margin-bottom:12px}
+.as-h{display:flex;justify-content:space-between;gap:10px;font-weight:700;font-size:15px;margin-bottom:4px}.as-h span{color:var(--accent);white-space:nowrap}
+.as-q{padding:11px 0;border-top:1px solid var(--border);font-size:14px;line-height:1.45}.as-q.miss{background:var(--red-bg);margin:0 -14px;padding:11px 14px}
+.as-r{display:flex;gap:8px;margin-top:8px}.as-r button{flex:1;max-width:64px;height:44px;border:1px solid var(--border2);border-radius:10px;background:var(--surface);color:var(--text);font:600 15px inherit;font-family:inherit;cursor:pointer}
+.as-r button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.as-l{display:block;font-weight:600;font-size:13px;margin:12px 0 6px}
+.as-t{width:100%;border:1px solid var(--border2);border-radius:10px;padding:10px;font:16px/1.4 inherit;font-family:inherit;background:var(--surface);color:var(--text);resize:vertical}
+.as-read{white-space:pre-wrap;font-size:14px;line-height:1.5;background:var(--surface2);border-radius:10px;padding:10px;overflow-wrap:anywhere}
+.as-g{display:inline-block;min-width:28px;text-align:center;font-weight:700;background:var(--accent-bg);color:var(--accent);border-radius:8px;padding:3px 8px}
+</style>
+<script>
+const AS_FORM=[["Demonstrates and embodies ethical practice", ["Maintains confidentiality.", "Adheres to ICF rules and ethical standards.", "Respects the client and the coaching relationship."]], ["Embodies a coaching mindset", ["Demonstrates an open, flexible, client-centred and continuously developing mindset.", "Engages in continuous learning and professional development.", "Believes in the client’s autonomy and capacity.", "Practises reflection and professional self-review."], "What did you notice about the coach’s performance in Competencies 1 and 2?"], ["Establishes and maintains agreements", ["The coach stays focused and maintains the agreement made with the client.", "The coach understands the client’s concern and clarifies the session goal (during the discovery stage).", "The coach helps the client identify the real goal (after the exploration stage).", "The coach manages the session in a way that allows the client to define the steps needed to achieve the agreed goal."]], ["Cultivates trust and safety", ["The coach creates a safe and supportive environment for the client.", "The coach respects the client’s feelings and beliefs and encourages the exploration of solutions.", "The coach recognises the client’s abilities and encourages the client to find their own solutions."]], ["Maintains presence", ["The coach remains present, focused and attentive throughout the session.", "The coach listens fully to what the client says and pays attention to body language.", "The coach shows curiosity about what the client wants and tries to understand the meaning behind the client’s words.", "The coach helps the client understand and manage their emotions.", "The coach uses silence to give the client space to pause and think."], "What did you notice about the coach’s performance in Competencies 3, 4 and 5?"], ["Listens actively", ["The coach listens effectively and understands the client’s responses.", "The coach asks questions based on what the client has said and on what may help achieve the goal.", "The coach checks understanding by clarifying the meaning of specific words or expressions.", "The coach asks about the client’s feelings and beliefs and notices non-verbal cues and tone of voice in order to understand the full meaning.", "The coach allows the client to speak without interruption and intervenes when the client moves away from the main topic.", "When necessary, the coach paraphrases what the client has said to ensure clarity and mutual understanding."]], ["Evokes awareness", ["The coach asks open-ended questions to explore the client’s current thinking, needs and beliefs.", "The coach asks questions that help the client explore what lies behind their current thoughts, feelings and desired outcomes.", "The coach shares observations or feedback in a way that invites the client to reflect and then accept or reject them.", "The coach’s questions are clear, direct, open and thought-provoking, giving the client an opportunity to reflect.", "The coach speaks for approximately 20% of the time and gives the client approximately 80% of the time to explore their strengths, weaknesses and other aspects."], "What did you notice about the coach’s performance in Competencies 6 and 7?"], ["Facilitates client growth and learning", ["The coach facilitates the client’s learning and growth by helping them plan and carry out steps towards their goal.", "The coach helps the client use new awareness to identify actions that will lead to the goal.", "The coach invites the client to consider possible obstacles that may hinder the implementation of the planned steps.", "The coach invites the client to consider the resources available to them to carry out the action plan.", "The coach encourages the client to identify ways to follow up and make sure the planned steps are implemented.", "The coach encourages the client to celebrate progress and achievements.", "The coach encourages the client to identify ways to monitor progress and make sure they carry out the steps they have planned.", "The coach encourages the client to acknowledge and celebrate their progress and achievement of the goal."], "What did you notice about the coach’s performance in Competency 8?"]];
+const AS_SCALE=['Needs significant improvement','Developing; some improvement is needed','Competent; meets expectations','Proficient; exceeds expectations','Expert; demonstrates exceptional skill'];
+const AS_N=AS_FORM.reduce((a,f)=>a+f[1].length,0);
+let AS=null,AS_T=null;
+function hasMemberObserver(obs){const names=membersData.map(m=>m.name);return String(obs||'').split(',').map(x=>x.trim()).some(o=>names.includes(o));}
+function isRev(){return isAdm()||currentRole==='DHS';}
+function assessTag(s){
+  if(s.date<ASSESS_FROM)return'';
+  if(assessedBy(s).length)return'<span class="srb srb-complete">Assessed ✓</span>';
+  return s.status==='Complete'?'<span class="srb" style="background:var(--amber-bg);color:var(--amber)">Doesn’t count yet: waiting for assessment</span>':'';
+}
+function assessButtons(s){
+  if(!s.id)return'';
+  const b=(t,o,main)=>`<button class="sa-btn" style="${main?'background:var(--accent);color:#fff':'background:var(--purple-bg);color:var(--purple)'}" onclick="openAssess('${s.id}',${o})">${t}</button>`;
+  let h='';const me=s.observers.indexOf(currentMember);
+  if(me>=0){const a=assessmentsData.find(x=>x.id===s.id&&x.observer===currentMember);
+    h+=a&&a.status==='Submitted'?b('My assessment',me):b(a?'Continue assessment':'Fill in assessment',me,true);}
+  if(isRev()||s.coach===currentMember)assessedBy(s).filter(o=>o!==currentMember).forEach(o=>{h+=b('Read assessment',s.observers.indexOf(o));});
+  return h;
+}
+function dubaiToday(){return new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Dubai',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());}
+function renderAssessTodo(){
+  const el=document.getElementById('assess-todo');if(!el)return;
+  const t=dubaiToday();
+  const mine=practiceSessions.filter(s=>s.id&&s.date>=ASSESS_FROM&&s.date<=t&&s.observers.includes(currentMember)&&!assessedBy(s).includes(currentMember)).sort((a,b)=>a.date.localeCompare(b.date));
+  el.innerHTML=mine.map(s=>`<div class="as-card" style="border-color:var(--accent)"><div style="font-weight:700;font-size:15px">Assessment to fill in</div><div style="font-size:13px;color:var(--text2);margin:4px 0 10px">${fmtDate(s.date)} · ${s.slot} · coach ${esc(s.coach)}. The session counts for all three of you once you submit it.</div><button class="submit-btn" onclick="openAssess('${s.id}',${s.observers.indexOf(currentMember)})">Open the form</button></div>`).join('');
+}
+function asKey(){return 'as_'+TOKEN_KEY+'_'+AS.id+'_'+AS.observer;}
+function asBlank(){return{g:{},c:{},str:['','',''],imp:['','',''],fin:'',ts:0};}
+async function openAssess(id,oi){
+  const s=practiceSessions.find(x=>x.id===id);if(!s)return;
+  const observer=s.observers[oi],own=observer===currentMember;
+  AS={id,s,observer,own,edit:false,d:asBlank(),dirty:false,busy:false,miss:false};const cur=AS;
+  document.getElementById('as-panel').style.display='block';document.getElementById('as-panel').scrollTop=0;
+  document.getElementById('as-body').innerHTML='<div class="empty-state">Loading...</div>';document.getElementById('as-count').textContent='';asSaved('');
+  const r=await admCall('action=getassessment&id='+encodeURIComponent(id)+(own?'':'&observer='+encodeURIComponent(observer)));
+  if(AS!==cur)return;
+  if(!r||r.status!=='ok'){document.getElementById('as-body').innerHTML='<div class="empty-state">'+esc((r&&r.message)||'Could not open the form. Close it and try again.')+'</div>';return;}
+  AS.state=r.state;AS.edit=own&&r.state!=='Submitted';
+  if(r.data)AS.d=Object.assign(asBlank(),r.data);
+  if(AS.edit){try{const l=JSON.parse(localStorage.getItem(asKey())||'null');if(l&&l.ts>(AS.d.ts||0)){AS.d=Object.assign(asBlank(),l);AS.dirty=true;asQueue();}}catch(e){}}
+  asRender();
+}
+function asAvg(from,n){let t=0,c=0;for(let i=from;i<from+n;i++)if(AS.d.g[i]){t+=AS.d.g[i];c++;}return c===n?(t/n).toFixed(1):'';}
+function asRender(){
+  const s=AS.s,d=AS.d,e=AS.edit;let k=0;
+  const area=(path,val,ph,rows)=>e?`<textarea class="as-t" rows="${rows||3}" aria-label="${esc(ph)}" data-p="${path}" oninput="asText(this)">${esc(val)}</textarea>`:`<div class="as-read">${esc(val)||'—'}</div>`;
+  let h=`<div class="as-card" style="font-size:14px;line-height:1.6"><b>${fmtDate(s.date)} · ${s.slot}</b> (Dubai time)<br>Coach: <b>${esc(s.coach)}</b><br>Client: ${esc(s.client)}<br>Observer: ${esc(AS.observer)}${!e&&AS.state!=='Submitted'?'<br><b>Draft, not submitted yet</b>':''}</div>
+  <div class="as-card"><div class="as-h">Rating scale</div>${AS_SCALE.map((t,i)=>`<div style="font-size:13px;padding:3px 0"><b>${i+1}</b> &nbsp;${t}</div>`).join('')}</div>`;
+  AS_FORM.forEach((f,ci)=>{const from=k;
+    h+=`<div class="as-card"><div class="as-h"><div>${ci+1}. ${f[0]}</div><span id="as-a${ci}">${asAvg(from,f[1].length)}</span></div>`;
+    f[1].forEach(q=>{const i=k++;
+      h+=e?`<div class="as-q" id="as-q${i}">${q}<div class="as-r" role="group" aria-label="Grade 1 to 5">${[1,2,3,4,5].map(n=>`<button type="button" aria-pressed="${d.g[i]===n}" title="${AS_SCALE[n-1]}" class="${d.g[i]===n?'on':''}" onclick="asGrade(${i},${n},${ci},${from})">${n}</button>`).join('')}</div></div>`
+          :`<div class="as-q" style="display:flex;justify-content:space-between;gap:12px"><span>${q}</span><span><span class="as-g">${d.g[i]||'—'}</span></span></div>`;});
+    if(f[2])h+=`<div class="as-l">Observer’s comments: ${f[2]}</div>${area('c.'+ci,d.c[ci]||'',f[2])}`;
+    h+='</div>';});
+  h+=`<div class="as-card" id="as-w"><div style="font-size:13px;color:var(--text2)">Write your observations about the coach’s performance objectively and constructively, in order to help improve their skills in line with the requirements of the coaching competencies.</div>
+  <div class="as-l">Identify three of the coach’s main strengths</div>${[0,1,2].map(i=>`<div style="margin-bottom:8px">${area('str.'+i,d.str[i]||'','Strength '+(i+1),2)}</div>`).join('')}
+  <div class="as-l">Identify three key competencies the coach needs to improve</div>${[0,1,2].map(i=>`<div style="margin-bottom:8px">${area('imp.'+i,d.imp[i]||'','To improve '+(i+1),2)}</div>`).join('')}</div>
+  <div class="as-card"><div class="as-h">Final session reflection</div><div class="as-l">What are your final observations on the session?</div>${area('fin',d.fin||'','Final observations',5)}</div>`;
+  if(e)h+=`<div id="as-err" role="alert" style="color:var(--red);font-size:14px;font-weight:600;margin-bottom:8px"></div><button class="submit-btn" id="as-submit" onclick="asSubmit()">Submit assessment</button><div style="font-size:12px;color:var(--text2);text-align:center;margin-top:8px">The coach can read it after you submit. You can’t change it after that. Comments are optional; everything else is needed.</div>`;
+  else if(isAdm()&&AS.state==='Submitted')h+=`<button class="cancel-btn" style="width:100%" onclick="asReopen()">Reopen for the observer to change</button>`;
+  document.getElementById('as-body').innerHTML=h;asProgress();
+}
+function asRated(){let n=0;for(let i=0;i<AS_N;i++)if(AS.d.g[i])n++;return n;}
+function asProgress(){const n=asRated();document.getElementById('as-count').textContent=AS.edit?n+' of '+AS_N+' graded':(n===AS_N?'Average '+(Object.values(AS.d.g).reduce((a,b)=>a+b,0)/AS_N).toFixed(1)+' out of 5':'');document.getElementById('as-bar').style.width=(100*n/AS_N)+'%';}
+function asSaved(t){document.getElementById('as-save').textContent=t;}
+function asGrade(i,n,ci,from){AS.d.g[i]=n;const q=document.getElementById('as-q'+i);q.classList.remove('miss');q.querySelectorAll('button').forEach((b,j)=>{b.classList.toggle('on',j+1===n);b.setAttribute('aria-pressed',j+1===n);});document.getElementById('as-a'+ci).textContent=asAvg(from,AS_FORM[ci][1].length);asProgress();asTouch();}
+function asText(el){const[a,b]=el.dataset.p.split('.');if(b===undefined)AS.d[a]=el.value;else AS.d[a][b]=el.value;asTouch();}
+function asTouch(){AS.d.ts=Date.now();AS.dirty=true;try{localStorage.setItem(asKey(),JSON.stringify(AS.d));}catch(e){}asSaved('Saving...');asQueue();}
+function asQueue(){clearTimeout(AS_T);AS_T=setTimeout(()=>asSend(AS),2500);}
+async function asSend(a){
+  if(!a||!a.edit||!a.dirty||a.sent)return;
+  if(a.busy){if(AS===a)asQueue();return;}
+  a.busy=true;a.dirty=false;
+  const r=await apiPost({action:'saveassessment',id:a.id,data:JSON.stringify(a.d)});a.busy=false;
+  const ok=r&&r.status==='ok';if(!ok)a.dirty=true;
+  if(ok&&!assessmentsData.some(x=>x.id===a.id&&x.observer===a.observer))assessmentsData.push({id:a.id,observer:a.observer,status:'Draft'});
+  if(AS===a){if(a.dirty)asQueueLater(ok);asSaved(ok?(a.dirty?'Saving...':'Saved'):((r&&r.message)||'Kept on this device. Trying again...'));}
+}
+function asQueueLater(ok){clearTimeout(AS_T);AS_T=setTimeout(()=>asSend(AS),ok?2500:15000);}
+function closeAssess(){const a=AS;clearTimeout(AS_T);if(a&&a.dirty)asSend(a);AS=null;document.getElementById('as-panel').style.display='none';if(currentMember){renderSessions();if(currentRole!=='DHS'&&!REVIEW_MODE)renderAssessTodo();}}
+function asGap(){
+  const n=asRated();document.querySelectorAll('.as-q').forEach((q,i)=>q.classList.toggle('miss',!AS.d.g[i]));
+  if(n<AS_N){const f=document.querySelector('.as-q.miss');if(f)f.scrollIntoView({block:'center'});return(AS_N-n)+(AS_N-n===1?' statement isn’t':' statements aren’t')+' graded yet. They’re marked in red.';}
+  const full=a=>a.filter(x=>String(x||'').trim()).length===3;
+  if(!full(AS.d.str))return'Please write three strengths.';
+  if(!full(AS.d.imp))return'Please write three competencies to improve.';
+  if(!String(AS.d.fin).trim())return'Please write your final observations.';
+  return'';
+}
+async function asSubmit(){
+  const a=AS,err=t=>{const e=document.getElementById('as-err');if(e)e.textContent=t;asSaved(t?'Not submitted yet':'');};
+  err('');const g=asGap();if(g){err(g);return;}
+  const b=document.getElementById('as-submit');b.disabled=true;b.textContent='Submitting...';clearTimeout(AS_T);
+  while(a.busy)await new Promise(r=>setTimeout(r,200));
+  a.busy=true;const r=await apiPost({action:'saveassessment',id:a.id,submit:'1',data:JSON.stringify(a.d)});a.busy=false;
+  if(!r||r.status!=='ok'){b.disabled=false;b.textContent='Submit assessment';err((r&&r.message)||'Could not send. Check your connection and try again.');return;}
+  a.sent=true;a.dirty=false;try{localStorage.removeItem(asKey());}catch(e){}
+  assessmentsData=assessmentsData.filter(x=>!(x.id===a.id&&x.observer===a.observer));assessmentsData.push({id:a.id,observer:a.observer,status:'Submitted'});
+  a.edit=false;a.state='Submitted';asRender();asSaved('Submitted ✓');document.getElementById('as-panel').scrollTop=0;loadAll();
+}
+async function asReopen(){const a=AS;const r=await admCall('action=reopenassessment&id='+encodeURIComponent(a.id)+'&observer='+encodeURIComponent(a.observer));if(!r||r.status!=='ok'){asSaved('Could not reopen.');return;}await loadAll();closeAssess();}
+</script>
+
 </body>
 </html>
