@@ -237,24 +237,22 @@ select:focus,input:focus{outline:none;border-color:var(--accent);}
           <div class="form-group"><label>Time slot</label><select id="pf-slot"></select></div>
           <div class="form-group">
             <label>Coach</label>
-            <select id="pf-coach" onchange="toggleOther('pf-coach','pf-coach-other')"></select>
-            <input type="text" id="pf-coach-other" placeholder="Enter coach name" style="display:none;margin-top:6px"/>
+            <select id="pf-coach" onchange="personChanged('pf-coach')"></select><input type="text" id="pf-coach-other" placeholder="Type the coach’s full name" oninput="nameTyped('pf-coach')" onchange="checkName('pf-coach')" style="display:none;margin-top:6px"/><div id="pf-coach-sug" role="status"></div>
           </div>
           <div class="form-group">
             <label>Client</label>
-            <input type="text" id="pf-client" placeholder="Name (group member or other)"/>
-            <div class="input-hint">Type any name — group members or external</div>
+            <select id="pf-client" onchange="personChanged('pf-client')"></select><input type="text" id="pf-client-other" placeholder="Type the client’s full name" oninput="nameTyped('pf-client')" onchange="checkName('pf-client')" style="display:none;margin-top:6px"/><div id="pf-client-sug" role="status"></div>
           </div>
           <div class="form-group full">
             <label>Observer(s) — fills in the assessment</label>
             <div class="obs-selector" id="pf-obs-selector">
               <div class="obs-tags" id="pf-obs-tags" onclick="focusObsInput('pf-obs-input')">
-                <input class="obs-search-input" id="pf-obs-input" placeholder="Search or type a name..." autocomplete="off"
+                <input class="obs-search-input" id="pf-obs-input" placeholder="Search registered people..." autocomplete="off"
                   oninput="filterObs('pf')" onfocus="openObsDropdown('pf')" onkeydown="handleObsKey(event,'pf')"/>
               </div>
               <div class="obs-dropdown" id="pf-obs-dropdown"></div>
             </div>
-            <div class="obs-hint">Search members or type any name and press Enter</div>
+            <div class="obs-hint">Registered people only: they sign in to fill in the assessment.</div>
           </div>
           <div class="form-group full">
             <label>Session # as coach</label>
@@ -343,12 +341,12 @@ select:focus,input:focus{outline:none;border-color:var(--accent);}
     <div class="form-grid">
       <div class="form-group"><label>Date</label><input type="date" id="ep-date"/></div>
       <div class="form-group"><label>Time slot</label><select id="ep-slot"></select></div>
-      <div class="form-group"><label>Coach</label><select id="ep-coach" onchange="toggleOther('ep-coach','ep-coach-other')"></select><input type="text" id="ep-coach-other" placeholder="Enter coach name" style="display:none;margin-top:6px"/></div>
-      <div class="form-group"><label>Client</label><input type="text" id="ep-client"/></div>
+      <div class="form-group"><label>Coach</label><select id="ep-coach" onchange="personChanged('ep-coach')"></select><input type="text" id="ep-coach-other" placeholder="Type the coach’s full name" oninput="nameTyped('ep-coach')" onchange="checkName('ep-coach')" style="display:none;margin-top:6px"/><div id="ep-coach-sug" role="status"></div></div>
+      <div class="form-group"><label>Client</label><select id="ep-client" onchange="personChanged('ep-client')"></select><input type="text" id="ep-client-other" placeholder="Type the client’s full name" oninput="nameTyped('ep-client')" onchange="checkName('ep-client')" style="display:none;margin-top:6px"/><div id="ep-client-sug" role="status"></div></div>
       <div class="form-group full"><label>Observer(s)</label>
         <div class="obs-selector" id="ep-obs-selector">
           <div class="obs-tags" id="ep-obs-tags" onclick="focusObsInput('ep-obs-input')">
-            <input class="obs-search-input" id="ep-obs-input" placeholder="Search or type a name..." autocomplete="off"
+            <input class="obs-search-input" id="ep-obs-input" placeholder="Search registered people..." autocomplete="off"
               oninput="filterObs('ep')" onfocus="openObsDropdown('ep')" onkeydown="handleObsKey(event,'ep')"/>
           </div>
           <div class="obs-dropdown" id="ep-obs-dropdown"></div>
@@ -1111,8 +1109,9 @@ async function confirmDelete(){
 async function submitPractice(){
   const date=document.getElementById('pf-date').value;
   const slot=document.getElementById('pf-slot').value;
+  if(!checkName('pf-coach')|!checkName('pf-client')){showMsg('p-msg','err','Please answer the question under the name first.');return;}
   const coach=getCoachValue('pf-coach','pf-coach-other');
-  const client=document.getElementById('pf-client').value.trim();
+  const client=getCoachValue('pf-client','pf-client-other');
   const obs=getObsValue('pf');
   const sessionNum=document.getElementById('pf-session-num').value;
   const transcript=document.getElementById('pf-transcript').value;
@@ -1126,7 +1125,7 @@ async function submitPractice(){
   await loadAll();
   if(result&&result.status==='duplicate'){showMsg('p-msg','err','This session already exists (same date, slot and coach).');btn.disabled=false;btn.textContent='Book session';return;}
   showMsg('p-msg','ok','Session booked! ✓');
-  document.getElementById('pf-client').value='';
+  setPerson('pf-client','');
   initObs('pf', []);
   document.getElementById('pf-session-num').value='';
   document.getElementById('pf-transcript').value='No';
@@ -1165,15 +1164,10 @@ function openEditPractice(rowIndex){
   const s=practiceSessions.find(s=>s.rowIndex===rowIndex);
   if(!s)return;
   const sOpts=SLOTS.map(sl=>`<option value="${sl}" ${sl===s.slot?'selected':''}>${sl}</option>`).join('');
-  const isExternal=s.coach&&!MEMBERS.includes(s.coach);
-  const mOptsEdit='<option value="">—</option>'+MEMBERS.map(m=>`<option value="${m}" ${m===s.coach?'selected':''}>${m}</option>`).join('')+`<option value="Other" ${isExternal?'selected':''}>Other (external coach)</option>`;
   document.getElementById('ep-date').value=s.date;
   document.getElementById('ep-slot').innerHTML=sOpts;
-  document.getElementById('ep-coach').innerHTML=mOptsEdit;
-  const coachOther=document.getElementById('ep-coach-other');
-  coachOther.style.display=isExternal?'block':'none';
-  coachOther.value=isExternal?s.coach:'';
-  document.getElementById('ep-client').value=s.client||'';
+  setPerson('ep-coach',s.coach);setPerson('ep-client',s.client);
+  document.getElementById('edit-p-msg').style.display='none';
   initObs('ep', s.observers||[]);
   document.getElementById('ep-session-num').value=s.sessionNum||'';
   document.getElementById('ep-transcript').value=s.transcript||'No';
@@ -1187,7 +1181,8 @@ async function saveEditPractice(){
   const session=practiceSessions.find(s=>s.rowIndex===rowIndex);
   const date=document.getElementById('ep-date').value;
   const slot=document.getElementById('ep-slot').value;
-  const coach=getCoachValue('ep-coach','ep-coach-other');  const client=document.getElementById('ep-client').value.trim();
+  if(!checkName('ep-coach')|!checkName('ep-client')){showMsg('edit-p-msg','err','Please answer the question under the name first.');return;}
+  const coach=getCoachValue('ep-coach','ep-coach-other');const client=getCoachValue('ep-client','ep-client-other');
   const obs=getObsValue('ep');
   const sessionNum=document.getElementById('ep-session-num').value;
   const transcript=document.getElementById('ep-transcript').value;
@@ -1312,6 +1307,41 @@ function toggleOther(selectId, inputId) {
   document.getElementById(inputId).style.display = val === 'Other' ? 'block' : 'none';
 }
 
+// PEOPLE: pick a registered person, or "Someone else" and type the name.
+const nameKept={}; // names the person confirmed as someone not registered
+function observerNames(){const n=membersData.map(m=>m.name).filter(Boolean);return n.length?n:MEMBERS;}
+function personOptions(){return '<option value="">Select</option>'+MEMBERS.map(m=>`<option value="${esc(m)}">${esc(m)}</option>`).join('')+'<option value="Other">Someone else</option>';}
+function setPerson(id,name){
+  const sel=document.getElementById(id),oth=document.getElementById(id+'-other');name=name||'';
+  sel.innerHTML=personOptions();const ext=name&&!MEMBERS.includes(name);
+  sel.value=ext?'Other':name;oth.value=ext?name:'';oth.style.display=ext?'block':'none';
+  delete nameKept[id];document.getElementById(id+'-sug').innerHTML='';
+  if(ext)checkName(id);
+}
+function personChanged(id){toggleOther(id,id+'-other');document.getElementById(id+'-sug').innerHTML='';if(document.getElementById(id).value==='Other')document.getElementById(id+'-other').focus();}
+function nameTyped(id){delete nameKept[id];document.getElementById(id+'-sug').innerHTML='';}
+function plainName(t){return String(t||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[.\-_’']/g,' ').replace(/\s+/g,' ').trim();}
+function letterGap(a,b){let p=Array.from({length:b.length+1},(_,i)=>i);for(let i=1;i<=a.length;i++){const c=[i];for(let j=1;j<=b.length;j++)c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));p=c;}return p[b.length];}
+function similarMembers(name){
+  const t=plainName(name);if(!t)return[];
+  const near=(a,b)=>letterGap(a,b)<=(Math.min(a.length,b.length)>=6?2:Math.min(a.length,b.length)>=4?1:0);
+  return MEMBERS.filter(m=>{const n=plainName(m),nw=n.split(' '),tw=t.split(' ');
+    if(near(t,n)||n.startsWith(t+' ')||t.startsWith(n+' ')||nw.includes(t))return true;
+    return tw.length===1?near(t,nw[0]):nw.length===1?near(tw[0],n):near(tw[0],nw[0])&&near(tw[tw.length-1],nw[nw.length-1]);});
+}
+// true when the name is settled. Otherwise asks "Do you mean ...?" under the field.
+function checkName(id){
+  const sel=document.getElementById(id),oth=document.getElementById(id+'-other'),box=document.getElementById(id+'-sug');
+  if(sel.value!=='Other'){box.innerHTML='';return true;}
+  const name=oth.value.trim();if(!name||nameKept[id]===name){box.innerHTML='';return true;}
+  const same=MEMBERS.find(m=>plainName(m)===plainName(name));if(same){useName(id,same);return true;}
+  const hits=similarMembers(name);if(!hits.length){box.innerHTML='';return true;}
+  box.innerHTML=`<div style="background:var(--amber-bg);color:var(--amber);border-radius:var(--radius-sm);padding:10px;margin-top:6px;font-size:13px"><div style="font-weight:600;margin-bottom:8px">Do you mean ${hits.length===1?esc(hits[0]):'one of these'}?</div>${hits.map(m=>`<button type="button" class="sa-btn" style="background:var(--accent);color:#fff;margin:0 6px 6px 0" data-n="${esc(m)}" onclick="useName('${id}',this.dataset.n)">Yes, ${esc(m)}</button>`).join('')}<button type="button" class="sa-btn" style="background:var(--surface);color:var(--text);margin-bottom:6px" onclick="keepName('${id}')">No, someone else</button></div>`;
+  return false;
+}
+function useName(id,m){document.getElementById(id).value=m;const o=document.getElementById(id+'-other');o.value='';o.style.display='none';document.getElementById(id+'-sug').innerHTML='';}
+function keepName(id){nameKept[id]=document.getElementById(id+'-other').value.trim();document.getElementById(id+'-sug').innerHTML='';}
+
 function getCoachValue(selectId, inputId) {
   const val = document.getElementById(selectId).value;
   if (val === 'Other') return document.getElementById(inputId).value.trim();
@@ -1336,7 +1366,7 @@ function renderObsTags(prefix) {
   obsState[prefix].forEach(name => {
     const tag = document.createElement('div');
     tag.className = 'obs-tag';
-    tag.innerHTML = `${name} <span class="obs-tag-remove" onclick="removeObs('${prefix}','${name}')">×</span>`;
+    tag.innerHTML = `${esc(name)} <span class="obs-tag-remove" data-n="${esc(name)}" onclick="removeObs('${prefix}',this.dataset.n)">×</span>`;
     container.insertBefore(tag, input);
   });
 }
@@ -1344,15 +1374,13 @@ function renderObsTags(prefix) {
 function renderObsDropdown(prefix, query) {
   const dropdown = document.getElementById(prefix+'-obs-dropdown');
   const q = query.toLowerCase().trim();
-  const filtered = MEMBERS.filter(m => m.toLowerCase().includes(q));
+  const filtered = observerNames().filter(m => m.toLowerCase().includes(q));
   const items = filtered.map(m => {
     const isSelected = obsState[prefix].includes(m);
-    if (isSelected) return `<div class="obs-option selected">${m} (added)</div>`;
-    return `<div class="obs-option" onclick="addObs('${prefix}','${m}')">${m}</div>`;
+    if (isSelected) return `<div class="obs-option selected">${esc(m)} (added)</div>`;
+    return `<div class="obs-option" data-n="${esc(m)}" onclick="addObs('${prefix}',this.dataset.n)">${esc(m)}</div>`;
   });
-  if (q && !MEMBERS.some(m=>m.toLowerCase()===q)) {
-    items.push(`<div class="obs-option" onclick="addObs('${prefix}','${query.trim()}')">Add "${query.trim()}"</div>`);
-  }
+  if (!items.length) items.push('<div class="obs-option selected">No registered person with that name</div>');
   dropdown.innerHTML = items.join('');
 }
 
@@ -1385,7 +1413,8 @@ function addObs(prefix, name) {
   renderObsTags(prefix);
   renderObsDropdown(prefix, '');
   document.getElementById(prefix+'-obs-input').value = '';
-  document.getElementById(prefix+'-obs-input').focus();
+  document.getElementById(prefix+'-obs-input').blur();
+  document.getElementById(prefix+'-obs-dropdown').classList.remove('open');
 }
 
 function removeObs(prefix, name) {
@@ -1398,7 +1427,9 @@ function handleObsKey(e, prefix) {
   if (e.key === 'Enter') {
     e.preventDefault();
     const val = document.getElementById(prefix+'-obs-input').value.trim();
-    if (val) addObs(prefix, val);
+    const hits = observerNames().filter(m => m.toLowerCase().includes(val.toLowerCase()) && !obsState[prefix].includes(m));
+    const hit = hits.find(m => m.toLowerCase() === val.toLowerCase()) || (hits.length === 1 ? hits[0] : '');
+    if (val && hit) addObs(prefix, hit);
   }
   if (e.key === 'Backspace' && !document.getElementById(prefix+'-obs-input').value && obsState[prefix].length) {
     obsState[prefix].pop();
@@ -1432,16 +1463,15 @@ async function joinAsObserver(rowIndex) {
 
 // FORMS
 function buildForms(){
-  const mOpts='<option value="">Select</option>'+MEMBERS.map(m=>`<option value="${m}">${m}</option>`).join('')+'<option value="Other">Other (external coach)</option>';
   const sOpts='<option value="">Select slot</option>'+SLOTS.map(s=>`<option value="${s}">${s}</option>`).join('');
-  document.getElementById('pf-coach').innerHTML=mOpts;
+  setPerson('pf-client','');
   document.getElementById('pf-slot').innerHTML=sOpts;
   document.getElementById('cf-slot').innerHTML=sOpts;
   initObs('pf', []);
   const today=localToday();
   document.getElementById('pf-date').value=today;
   document.getElementById('cf-date').value=today;
-  document.getElementById('pf-coach').value=currentMember;
+  setPerson('pf-coach',currentMember);
   document.getElementById('pf-session-num').addEventListener('change',function(){
     document.getElementById('pf-transcript-group').style.display='none';
   });
@@ -1650,8 +1680,7 @@ async function adminBulkCohort(){
   admMsg(rows.length+' set to '+cohort+'.');await adminLoad();
 }
 function rebuildMemberDropdowns(){
-  const mOpts='<option value="">Select</option>'+MEMBERS.map(m=>`<option value="${m}">${m}</option>`).join('')+'<option value="Other">Other (external coach)</option>';
-  const sel=document.getElementById('pf-coach');if(!sel)return;const keep=sel.value;sel.innerHTML=mOpts;sel.value=keep||currentMember;
+  ['pf-coach','pf-client'].forEach(id=>{const sel=document.getElementById(id);if(!sel)return;const keep=sel.value;sel.innerHTML=personOptions();sel.value=keep||(id==='pf-coach'?currentMember:'');if(sel.value==='Other')checkName(id);});
 }
 </script>
 <div id="avail-panel" style="display:none;position:fixed;inset:0;background:var(--bg,#fff);z-index:200;overflow:auto">
