@@ -1626,7 +1626,7 @@ function avDash(f){
   ['p','a'].forEach(k=>{const b=document.getElementById('av-f-'+k);if(b){b.style.background=AV_FILTER===k?'var(--accent)':'';b.style.color=AV_FILTER===k?'#fff':'';b.style.borderColor=AV_FILTER===k?'var(--accent)':'';}});
   const el=document.getElementById('av-dash');if(!el)return;
   const days=[['Mon','Monday'],['Tue','Tuesday'],['Wed','Wednesday'],['Thu','Thursday']];
-  const slots=[['5:00–6:00 PM','5–6 PM'],['6:00–7:00 PM','6–7 PM'],['7:00–8:00 PM','7–8 PM']];
+  const slots=[['5:00–6:00 PM','5–6 PM'],['6:00–7:00 PM','6–7 PM'],['7:00–8:00 PM','7–8 PM'],['8:00–9:00 PM','8–9 PM']];
   const people=(ADM||[]).filter(m=>m.role!=='DHS'&&m.role!=='Reviewer'&&(AV_FILTER==='a'||!m.practiceDone));
   const none=people.filter(m=>!m.availability||!Object.keys(m.availability).length);
   let max=1;const cell={};
@@ -1733,7 +1733,7 @@ function rebuildMemberDropdowns(){
 .av-t td:first-child,.av-t th:first-child{text-align:left;font-weight:600}.av-t input{width:20px;height:20px;cursor:pointer}</style>
 <script>
 const AV_DAYS=[['Mon','Monday'],['Tue','Tuesday'],['Wed','Wednesday'],['Thu','Thursday']];
-const AV_SLOTS=['5:00–6:00 PM','6:00–7:00 PM','7:00–8:00 PM'];
+const AV_SLOTS=['5:00–6:00 PM','6:00–7:00 PM','7:00–8:00 PM','8:00–9:00 PM'];
 function closeAvail(){const p=document.getElementById('avail-panel');if(p)p.style.display='none';}
 function avMsg(t,err){const el=document.getElementById('avail-msg');el.textContent=t||'';el.style.color=err?'#B91C1C':'#1A7F4B';}
 let AV_FOR='';
