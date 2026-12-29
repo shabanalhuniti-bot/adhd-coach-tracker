@@ -237,11 +237,11 @@ select:focus,input:focus{outline:none;border-color:var(--accent);}
           <div class="form-group"><label>Time slot</label><select id="pf-slot"></select></div>
           <div class="form-group">
             <label>Coach</label>
-            <select id="pf-coach" onchange="personChanged('pf-coach')"></select><input type="text" id="pf-coach-other" placeholder="Type the coach’s full name" oninput="nameTyped('pf-coach')" onchange="checkName('pf-coach')" style="display:none;margin-top:6px"/><div id="pf-coach-sug" role="status"></div>
+            <select id="pf-coach" onchange="personChanged('pf-coach')" style="display:none"></select><div class="obs-selector"><input type="text" id="pf-coach-q" placeholder="Search for the coach" autocomplete="off" role="combobox" aria-label="Search for the coach" onfocus="pickOpen('pf-coach',true)" oninput="pickOpen('pf-coach')" onblur="pickClose('pf-coach')" onkeydown="pickKey(event,'pf-coach')"/><div class="obs-dropdown" id="pf-coach-dd"></div></div><input type="text" id="pf-coach-other" placeholder="Type the coach’s full name" oninput="nameTyped('pf-coach')" onchange="checkName('pf-coach')" style="display:none;margin-top:6px"/><div id="pf-coach-sug" role="status"></div>
           </div>
           <div class="form-group">
             <label>Client</label>
-            <select id="pf-client" onchange="personChanged('pf-client')"></select><input type="text" id="pf-client-other" placeholder="Type the client’s full name" oninput="nameTyped('pf-client')" onchange="checkName('pf-client')" style="display:none;margin-top:6px"/><div id="pf-client-sug" role="status"></div>
+            <select id="pf-client" onchange="personChanged('pf-client')" style="display:none"></select><div class="obs-selector"><input type="text" id="pf-client-q" placeholder="Search for the client" autocomplete="off" role="combobox" aria-label="Search for the client" onfocus="pickOpen('pf-client',true)" oninput="pickOpen('pf-client')" onblur="pickClose('pf-client')" onkeydown="pickKey(event,'pf-client')"/><div class="obs-dropdown" id="pf-client-dd"></div></div><input type="text" id="pf-client-other" placeholder="Type the client’s full name" oninput="nameTyped('pf-client')" onchange="checkName('pf-client')" style="display:none;margin-top:6px"/><div id="pf-client-sug" role="status"></div>
           </div>
           <div class="form-group full">
             <label>Observer(s) — fills in the assessment</label>
@@ -341,8 +341,8 @@ select:focus,input:focus{outline:none;border-color:var(--accent);}
     <div class="form-grid">
       <div class="form-group"><label>Date</label><input type="date" id="ep-date"/></div>
       <div class="form-group"><label>Time slot</label><select id="ep-slot"></select></div>
-      <div class="form-group"><label>Coach</label><select id="ep-coach" onchange="personChanged('ep-coach')"></select><input type="text" id="ep-coach-other" placeholder="Type the coach’s full name" oninput="nameTyped('ep-coach')" onchange="checkName('ep-coach')" style="display:none;margin-top:6px"/><div id="ep-coach-sug" role="status"></div></div>
-      <div class="form-group"><label>Client</label><select id="ep-client" onchange="personChanged('ep-client')"></select><input type="text" id="ep-client-other" placeholder="Type the client’s full name" oninput="nameTyped('ep-client')" onchange="checkName('ep-client')" style="display:none;margin-top:6px"/><div id="ep-client-sug" role="status"></div></div>
+      <div class="form-group"><label>Coach</label><select id="ep-coach" onchange="personChanged('ep-coach')" style="display:none"></select><div class="obs-selector"><input type="text" id="ep-coach-q" placeholder="Search for the coach" autocomplete="off" role="combobox" aria-label="Search for the coach" onfocus="pickOpen('ep-coach',true)" oninput="pickOpen('ep-coach')" onblur="pickClose('ep-coach')" onkeydown="pickKey(event,'ep-coach')"/><div class="obs-dropdown" id="ep-coach-dd"></div></div><input type="text" id="ep-coach-other" placeholder="Type the coach’s full name" oninput="nameTyped('ep-coach')" onchange="checkName('ep-coach')" style="display:none;margin-top:6px"/><div id="ep-coach-sug" role="status"></div></div>
+      <div class="form-group"><label>Client</label><select id="ep-client" onchange="personChanged('ep-client')" style="display:none"></select><div class="obs-selector"><input type="text" id="ep-client-q" placeholder="Search for the client" autocomplete="off" role="combobox" aria-label="Search for the client" onfocus="pickOpen('ep-client',true)" oninput="pickOpen('ep-client')" onblur="pickClose('ep-client')" onkeydown="pickKey(event,'ep-client')"/><div class="obs-dropdown" id="ep-client-dd"></div></div><input type="text" id="ep-client-other" placeholder="Type the client’s full name" oninput="nameTyped('ep-client')" onchange="checkName('ep-client')" style="display:none;margin-top:6px"/><div id="ep-client-sug" role="status"></div></div>
       <div class="form-group full"><label>Observer(s)</label>
         <div class="obs-selector" id="ep-obs-selector">
           <div class="obs-tags" id="ep-obs-tags" onclick="focusObsInput('ep-obs-input')">
@@ -451,6 +451,12 @@ let milestonesData=[];
 let REVIEW_MODE=false;
 let MS_PLAN=[{n:1,at:10,phase:'LDPA phase 1'},{n:2,at:25,phase:'LDPA phase 2'},{n:3,at:50,phase:'LDPA phase 3'},{n:4,at:60,phase:'ICF phase 1'},{n:5,at:75,phase:'ICF phase 2'},{n:6,at:100,phase:'ICF phase 3'}];
 let practiceSessions=[],coachingSessions=[];
+// Each person has a permanent ID (m.name). nm() gives the name to show for it.
+function bareName(k){return String(k||'').replace(/ #[0-9a-f]{6}$/,'');}
+function who(k){return membersData.find(m=>m.name===k);}
+let MY_DISPLAY='';
+function nm(k){const m=who(k);return m?m.label:(k&&k===currentMember&&MY_DISPLAY)||bareName(k);}
+function pickText(k){const m=who(k);return m?m.pick:nm(k);}
 let assessmentsData=[],ASSESS_FROM='2026-12-28';
 // A practice session counts when it is complete and its observer has submitted the assessment.
 function assessedBy(s){return (s.observers||[]).filter(o=>s.id&&assessmentsData.some(a=>a.id===s.id&&a.observer===o&&a.status==='Submitted'));}
@@ -514,10 +520,10 @@ async function loadAll(){
     }));
     // Members: A=Name B=Track C=Role
     const mRaw=raw.members||[];
-    membersData=mRaw.slice(1).filter(r=>r[0]).map(r=>({name:r[0],track:r[1]||'LDPA',role:r[2]||'Coach',practiceDone:r[3]==='Yes'}));
+    membersData=mRaw.slice(1).filter(r=>r[0]).map(r=>({name:r[0],track:r[1]||'LDPA',role:r[2]||'Coach',practiceDone:r[3]==='Yes',display:r[4]||bareName(r[0]),label:r[5]||r[4]||bareName(r[0]),pick:r[6]||r[4]||bareName(r[0]),cohort:r[7]||''}));
     milestonesData=raw.milestones||[];if(raw.milestonePlan)MS_PLAN=raw.milestonePlan;
     const newList=membersData.filter(m=>m.role!=='DHS'&&m.role!=='Reviewer').map(m=>m.name);
-    if(newList.length&&newList.join('|')!==MEMBERS.join('|')){MEMBERS=newList;if(currentMember)try{rebuildMemberDropdowns();}catch(e){}}
+    if(newList.length)MEMBERS=newList;if(currentMember)try{rebuildMemberDropdowns();}catch(e){}
     assessmentsData=raw.assessments||[];if(raw.assessFrom)ASSESS_FROM=raw.assessFrom;
     // Checkpoints: A=Coach B=Checkpoint C=Transcript D=Report E=Status F=SubmittedDate G=ReviewedDate
     const cpRaw=raw.checkpoints||[];
@@ -525,7 +531,7 @@ async function loadAll(){
     // Update current member's track/role
     if(currentMember){
       const me=membersData.find(m=>m.name===currentMember);
-      if(me){currentTrack=me.track;currentRole=me.role;}
+      if(me){currentTrack=me.track;currentRole=me.role;document.getElementById('top-name').textContent=me.display;}
     }
     setSyncStatus(true,'Live · '+(practiceSessions.length+coachingSessions.length)+' sessions');
   }catch(e){setSyncStatus(false,'Offline — tap to retry');}
@@ -571,8 +577,8 @@ function selectMember(name,role){
   const idx=MEMBERS.indexOf(name);
   const[bg,fg]=idx>=0&&idx<COLORS.length?COLORS[idx]:['#F3E8FF','#7C3AED'];
   const av=document.getElementById('top-avatar');
-  av.style.background=bg;av.style.color=fg;av.textContent=name.slice(0,2).toUpperCase();
-  document.getElementById('top-name').textContent=name;
+  av.style.background=bg;av.style.color=fg;av.textContent=nm(name).slice(0,2).toUpperCase();
+  document.getElementById('top-name').textContent=nm(name);
   if(currentRole==='DHS'){
     document.querySelectorAll('.nav-btn').forEach((b,i)=>{
       const labels=['Overview','Coaches','Sessions','Board'];
@@ -811,7 +817,7 @@ function renderDHSDashboard(){
     pending.forEach(m=>{
       const plan=MS_PLAN.find(p=>p.n===m.n)||{};
       html+=`<div class="stage-card active-stage" style="margin-bottom:8px;padding:12px;">
-        <div style="font-weight:600;font-size:14px;color:var(--text)">${esc(m.coach)} · ${plan.phase||''} (session ${m.at})</div>
+        <div style="font-weight:600;font-size:14px;color:var(--text)">${esc(nm(m.coach))} · ${plan.phase||''} (session ${m.at})</div>
         <div style="font-size:11px;color:var(--text2);margin:4px 0;">Submitted ${fmtDate(m.submittedAt)}</div>
         ${m.note?`<div style="font-size:12px;color:var(--text);background:var(--surface2);padding:8px;border-radius:8px;margin:6px 0;white-space:pre-wrap">${esc(m.note)}</div>`:''}
         ${m.kind==='link'?`<a href="${esc(m.link)}" target="_blank" rel="noopener" class="switch-btn" style="display:inline-block;text-decoration:none">Open video link</a>`
@@ -826,7 +832,7 @@ function renderDHSDashboard(){
     const last=st.myMs.filter(m=>m.status==='Approved').map(m=>m.n).sort((a,b)=>b-a)[0]||0;
     const where=!st.practiceDone?'Practice':st.ldpaDone?'ICF':'LDPA';
     html+=`<div style="background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);margin-bottom:6px;padding:10px 14px;">
-      <div style="font-weight:600;font-size:14px;color:var(--text)">${esc(c.name)}</div>
+      <div style="font-weight:600;font-size:14px;color:var(--text)">${esc(nm(c.name))}</div>
       <div style="font-size:11px;color:var(--text2);">${where} · ${st.completedCoaching} coaching sessions · ${last}/6 milestones approved</div></div>`;
   });
   document.getElementById('journey-hero').innerHTML=html;
@@ -879,7 +885,7 @@ async function sendMs(n){
 }
 function openMsReview(coach,n){
   const plan=MS_PLAN.find(p=>p.n===n);
-  msModal(`<div style="font-weight:700;font-size:16px;margin-bottom:10px">Review: ${esc(coach)} · milestone ${n} (session ${plan.at})</div>
+  msModal(`<div style="font-weight:700;font-size:16px;margin-bottom:10px">Review: ${esc(nm(coach))} · milestone ${n} (session ${plan.at})</div>
     <label style="display:block;font-size:13px;margin:4px 0"><input type="radio" name="ms-dec" value="Approved"> ✅ Approve: their next sessions open</label>
     <label style="display:block;font-size:13px;margin:4px 0"><input type="radio" name="ms-dec" value="Changes"> ✏️ Ask for changes: they submit again</label>
     <label style="display:block;font-size:13px;margin:4px 0"><input type="radio" name="ms-dec" value="Meeting"> 📅 Discuss in a meeting (stays locked until you approve)</label>
@@ -922,9 +928,9 @@ function renderSessions(){
         ${myRole?`<span class="srb ${myRole==='coach'?'srb-coach':myRole==='client'?'srb-client':'srb-obs'}">${everyone?'you: ':''}${myRole}</span>`:''}
       </div>
       <div class="session-badges">
-        <span class="srb srb-coach">${s.coach||'—'}</span>
-        <span class="srb srb-client">${s.client||'—'}</span>
-        ${everyone&&s.observers.length?`<span class="srb srb-obs">👁 ${s.observers.join(', ')}</span>`:''}
+        <span class="srb srb-coach">${esc(nm(s.coach))||'—'}</span>
+        <span class="srb srb-client">${esc(nm(s.client))||'—'}</span>
+        ${everyone&&s.observers.length?`<span class="srb srb-obs">👁 ${esc(s.observers.map(nm).join(', '))}</span>`:''}
         ${s.sessionNum?`<span class="srb srb-session">Session ${s.sessionNum}</span>`:''}
         <span class="srb ${s.status==='Complete'?'srb-complete':'srb-booked'}">${s.status}</span>
         ${assessTag(s)}
@@ -946,9 +952,9 @@ function renderSessions(){
         <span class="srb ${s.status==='Complete'?'srb-complete':'srb-booked'}">${s.status}</span>
       </div>
       <div class="session-badges">
-        ${everyone?`<span class="srb srb-coach">${s.coach||'—'}</span>`:''}<span class="srb srb-client">${s.clientName||'—'}</span>
+        ${everyone?`<span class="srb srb-coach">${esc(nm(s.coach))||'—'}</span>`:''}<span class="srb srb-client">${esc(s.clientName)||'—'}</span>
         ${s.clientPhone?`<span class="srb" style="background:var(--surface2);color:var(--text2)">${s.clientPhone}</span>`:''}
-        ${s.observer?`<span class="srb srb-obs">👁 ${s.observer}</span>`:''}
+        ${s.observer?`<span class="srb srb-obs">👁 ${esc(nm(s.observer))}</span>`:''}
       </div>
       <div class="session-actions">
         ${s.status!=='Complete'?`<button class="sa-btn sa-mark" onclick="markComplete('coaching',${s.rowIndex})">Mark complete</button>`:''}
@@ -1048,13 +1054,13 @@ function renderLeaderboard(){
     return`<div class="lb-card">
       <div class="lb-header"><span>Coach</span><span>Sessions</span></div>
       ${data.map((d,i)=>{
-        const[bg,fg]=COLORS[d.colorIdx];
+        const[bg,fg]=COLORS[d.colorIdx%COLORS.length];
         const rc=i===0?'r1':i===1?'r2':i===2?'r3':'';
         const re=i===0?'🥇':i===1?'🥈':i===2?'🥉':'#'+(i+1);
         return`<div class="lb-row ${d.name===currentMember?'me':''}">
           <div class="lb-rank ${rc}">${re}</div>
-          <div class="lb-avatar" style="background:${bg};color:${fg}">${d.name.slice(0,2).toUpperCase()}</div>
-          <div class="lb-name ${d.name===currentMember?'me':''}">${d.name}${d.name===currentMember?' 👈':''}${showGoal&&d.track?' <span style="font-size:9px;color:var(--text3)">'+d.track+'</span>':''}${showGoal&&d.trophies&&d.trophies.length?' <span style="font-size:9px;">'+d.trophies.map(t=>t.emoji).join('')+'</span>':''}</div>
+          <div class="lb-avatar" style="background:${bg};color:${fg}">${esc(nm(d.name).slice(0,2).toUpperCase())}</div>
+          <div class="lb-name ${d.name===currentMember?'me':''}">${esc(nm(d.name))}${d.name===currentMember?' 👈':''}${showGoal&&d.track?' <span style="font-size:9px;color:var(--text3)">'+d.track+'</span>':''}${showGoal&&d.trophies&&d.trophies.length?' <span style="font-size:9px;">'+d.trophies.map(t=>t.emoji).join('')+'</span>':''}</div>
           ${showExtra&&d.podiumStreak>=2?`<div class="lb-extra">${getStreakBadge(d.podiumStreak)}</div>`:''}
           ${showExtra?`<div class="lb-extra" style="color:var(--text3)">${d.level.emoji}</div>`:''}
           <div class="lb-score">${d.score}${showGoal&&d.goal?'/'+d.goal:''}</div>
@@ -1310,13 +1316,37 @@ function toggleOther(selectId, inputId) {
 // PEOPLE: pick a registered person, or "Someone else" and type the name.
 const nameKept={}; // names the person confirmed as someone not registered
 function observerNames(){const n=membersData.map(m=>m.name).filter(Boolean);return n.length?n:MEMBERS;}
-function personOptions(){return '<option value="">Select</option>'+MEMBERS.map(m=>`<option value="${esc(m)}">${esc(m)}</option>`).join('')+'<option value="Other">Someone else</option>';}
+function personOptions(){return '<option value="">Select</option>'+MEMBERS.map(m=>`<option value="${esc(m)}">${esc(pickText(m))}</option>`).join('')+'<option value="Other">Someone else</option>';}
 function setPerson(id,name){
   const sel=document.getElementById(id),oth=document.getElementById(id+'-other');name=name||'';
   sel.innerHTML=personOptions();const ext=name&&!MEMBERS.includes(name);
   sel.value=ext?'Other':name;oth.value=ext?name:'';oth.style.display=ext?'block':'none';
-  delete nameKept[id];document.getElementById(id+'-sug').innerHTML='';
+  delete nameKept[id];document.getElementById(id+'-sug').innerHTML='';pickShow(id);
   if(ext)checkName(id);
+}
+// Search box: your own cohort first, then everyone else, A to Z.
+function peopleFor(list,q){
+  const words=plainName(q).split(' ').filter(Boolean),mine=(who(currentMember)||{}).cohort||'';
+  const near=k=>mine&&(who(k)||{}).cohort===mine?0:1;
+  return list.filter(k=>{const t=plainName(pickText(k));return words.every(w=>t.includes(w));}).sort((a,b)=>near(a)-near(b)||pickText(a).localeCompare(pickText(b)));
+}
+function pickShow(id){const v=document.getElementById(id).value;document.getElementById(id+'-q').value=v==='Other'?'Someone else':v?pickText(v):'';}
+function pickOpen(id,fresh){
+  const q=document.getElementById(id+'-q'),dd=document.getElementById(id+'-dd');if(fresh)q.select();
+  const t=fresh?'':q.value.trim(),hits=peopleFor(MEMBERS,t),opt='onmousedown="event.preventDefault()"';
+  dd.innerHTML=hits.map(k=>`<div class="obs-option" data-n="${esc(k)}" ${opt} onclick="pickSet('${id}',this.dataset.n)">${esc(pickText(k))}</div>`).join('')+
+    `<div class="obs-option" style="color:var(--accent);font-weight:600" data-n="${esc(t)}" ${opt} onclick="pickOther('${id}',this.dataset.n)">Someone else${t?': “'+esc(t)+'”':''}</div>`;
+  dd.classList.add('open');dd.scrollTop=0;
+}
+function pickClose(id){document.getElementById(id+'-dd').classList.remove('open');pickShow(id);}
+function pickSet(id,k){const o=document.getElementById(id+'-other');document.getElementById(id).value=k;o.value='';o.style.display='none';document.getElementById(id+'-sug').innerHTML='';pickDone(id);}
+function pickOther(id,t){const o=document.getElementById(id+'-other');document.getElementById(id).value='Other';o.value=t;o.style.display='block';delete nameKept[id];pickDone(id);if(t)checkName(id);else o.focus();}
+function pickDone(id){document.getElementById(id+'-dd').classList.remove('open');pickShow(id);document.getElementById(id+'-q').blur();}
+function pickKey(e,id){
+  if(e.key==='Escape'){document.getElementById(id+'-q').blur();return;}
+  if(e.key!=='Enter')return;e.preventDefault();
+  const t=document.getElementById(id+'-q').value.trim(),hits=t?peopleFor(MEMBERS,t):[];
+  if(hits.length===1)pickSet(id,hits[0]);else if(t&&!hits.length)pickOther(id,t);
 }
 function personChanged(id){toggleOther(id,id+'-other');document.getElementById(id+'-sug').innerHTML='';if(document.getElementById(id).value==='Other')document.getElementById(id+'-other').focus();}
 function nameTyped(id){delete nameKept[id];document.getElementById(id+'-sug').innerHTML='';}
@@ -1325,7 +1355,7 @@ function letterGap(a,b){let p=Array.from({length:b.length+1},(_,i)=>i);for(let i
 function similarMembers(name){
   const t=plainName(name);if(!t)return[];
   const near=(a,b)=>letterGap(a,b)<=(Math.min(a.length,b.length)>=6?2:Math.min(a.length,b.length)>=4?1:0);
-  return MEMBERS.filter(m=>{const n=plainName(m),nw=n.split(' '),tw=t.split(' ');
+  return MEMBERS.filter(m=>{const n=plainName((who(m)||{}).display||bareName(m)),nw=n.split(' '),tw=t.split(' ');
     if(near(t,n)||n.startsWith(t+' ')||t.startsWith(n+' ')||nw.includes(t))return true;
     return tw.length===1?near(t,nw[0]):nw.length===1?near(tw[0],n):near(tw[0],nw[0])&&near(tw[tw.length-1],nw[nw.length-1]);});
 }
@@ -1333,18 +1363,21 @@ function similarMembers(name){
 function checkName(id){
   const sel=document.getElementById(id),oth=document.getElementById(id+'-other'),box=document.getElementById(id+'-sug');
   if(sel.value!=='Other'){box.innerHTML='';return true;}
-  const name=oth.value.trim();if(!name||nameKept[id]===name){box.innerHTML='';return true;}
-  const same=MEMBERS.find(m=>plainName(m)===plainName(name));if(same){useName(id,same);return true;}
+  const name=oth.value.trim();if(!name||nameKept[id]===name||/ \(guest\)$/.test(name)){box.innerHTML='';return true;}
   const hits=similarMembers(name);if(!hits.length){box.innerHTML='';return true;}
-  box.innerHTML=`<div style="background:var(--amber-bg);color:var(--amber);border-radius:var(--radius-sm);padding:10px;margin-top:6px;font-size:13px"><div style="font-weight:600;margin-bottom:8px">Do you mean ${hits.length===1?esc(hits[0]):'one of these'}?</div>${hits.map(m=>`<button type="button" class="sa-btn" style="background:var(--accent);color:#fff;margin:0 6px 6px 0" data-n="${esc(m)}" onclick="useName('${id}',this.dataset.n)">Yes, ${esc(m)}</button>`).join('')}<button type="button" class="sa-btn" style="background:var(--surface);color:var(--text);margin-bottom:6px" onclick="keepName('${id}')">No, someone else</button></div>`;
+  box.innerHTML=`<div style="background:var(--amber-bg);color:var(--amber);border-radius:var(--radius-sm);padding:10px;margin-top:6px;font-size:13px"><div style="font-weight:600;margin-bottom:8px">Do you mean ${hits.length===1?esc(pickText(hits[0])):'one of these'}?</div>${hits.map(m=>`<button type="button" class="sa-btn" style="background:var(--accent);color:#fff;margin:0 6px 6px 0" data-n="${esc(m)}" onclick="useName('${id}',this.dataset.n)">Yes, ${esc(pickText(m))}</button>`).join('')}<button type="button" class="sa-btn" style="background:var(--surface);color:var(--text);margin-bottom:6px" onclick="keepName('${id}')">No, someone else</button></div>`;
   return false;
 }
-function useName(id,m){document.getElementById(id).value=m;const o=document.getElementById(id+'-other');o.value='';o.style.display='none';document.getElementById(id+'-sug').innerHTML='';}
+function useName(id,m){pickSet(id,m);}
 function keepName(id){nameKept[id]=document.getElementById(id+'-other').value.trim();document.getElementById(id+'-sug').innerHTML='';}
 
 function getCoachValue(selectId, inputId) {
   const val = document.getElementById(selectId).value;
-  if (val === 'Other') return document.getElementById(inputId).value.trim();
+  if (val === 'Other') {
+    const t = document.getElementById(inputId).value.trim();
+    // A guest with the same name as a registered person is marked, so they never mix.
+    return MEMBERS.some(m => plainName(m) === plainName(t) || plainName((who(m)||{}).display) === plainName(t)) ? t + ' (guest)' : t;
+  }
   return val;
 }
 
@@ -1366,7 +1399,7 @@ function renderObsTags(prefix) {
   obsState[prefix].forEach(name => {
     const tag = document.createElement('div');
     tag.className = 'obs-tag';
-    tag.innerHTML = `${esc(name)} <span class="obs-tag-remove" data-n="${esc(name)}" onclick="removeObs('${prefix}',this.dataset.n)">×</span>`;
+    tag.innerHTML = `${esc(nm(name))} <span class="obs-tag-remove" data-n="${esc(name)}" onclick="removeObs('${prefix}',this.dataset.n)">×</span>`;
     container.insertBefore(tag, input);
   });
 }
@@ -1374,11 +1407,11 @@ function renderObsTags(prefix) {
 function renderObsDropdown(prefix, query) {
   const dropdown = document.getElementById(prefix+'-obs-dropdown');
   const q = query.toLowerCase().trim();
-  const filtered = observerNames().filter(m => m.toLowerCase().includes(q));
+  const filtered = peopleFor(observerNames(), q);
   const items = filtered.map(m => {
     const isSelected = obsState[prefix].includes(m);
-    if (isSelected) return `<div class="obs-option selected">${esc(m)} (added)</div>`;
-    return `<div class="obs-option" data-n="${esc(m)}" onclick="addObs('${prefix}',this.dataset.n)">${esc(m)}</div>`;
+    if (isSelected) return `<div class="obs-option selected">${esc(pickText(m))} (added)</div>`;
+    return `<div class="obs-option" data-n="${esc(m)}" onclick="addObs('${prefix}',this.dataset.n)">${esc(pickText(m))}</div>`;
   });
   if (!items.length) items.push('<div class="obs-option selected">No registered person with that name</div>');
   dropdown.innerHTML = items.join('');
@@ -1427,8 +1460,8 @@ function handleObsKey(e, prefix) {
   if (e.key === 'Enter') {
     e.preventDefault();
     const val = document.getElementById(prefix+'-obs-input').value.trim();
-    const hits = observerNames().filter(m => m.toLowerCase().includes(val.toLowerCase()) && !obsState[prefix].includes(m));
-    const hit = hits.find(m => m.toLowerCase() === val.toLowerCase()) || (hits.length === 1 ? hits[0] : '');
+    const hits = peopleFor(observerNames(), val).filter(m => !obsState[prefix].includes(m));
+    const hit = hits.length === 1 ? hits[0] : '';
     if (val && hit) addObs(prefix, hit);
   }
   if (e.key === 'Backspace' && !document.getElementById(prefix+'-obs-input').value && obsState[prefix].length) {
@@ -1508,7 +1541,7 @@ async function verifyCode(){
   if(r.status!=='ok'){loginMsg('That code is not right. Please try again.',true);return;}
   TOKEN=r.token;try{localStorage.setItem(TOKEN_KEY,TOKEN);}catch(e){}
   resetLogin();
-  IS_ADMIN=!!r.admin;selectMember(r.name,r.role);showAdminBtn();
+  IS_ADMIN=!!r.admin;MY_DISPLAY=r.display||'';selectMember(r.name,r.role);showAdminBtn();
 }
 async function signOut(tellServer){
   if(tellServer&&TOKEN){try{await fetch(API+'?action=logout'+tok());}catch(e){}}
@@ -1520,7 +1553,7 @@ async function startApp(){
   loginMsg('Signing you in...');
   let r=null;
   try{r=await fetch(API+'?action=whoami'+tok()).then(x=>x.json());}catch(e){}
-  if(r&&r.status==='ok'){loginMsg('');IS_ADMIN=!!r.admin;selectMember(r.name,r.role);showAdminBtn();}
+  if(r&&r.status==='ok'){loginMsg('');IS_ADMIN=!!r.admin;MY_DISPLAY=r.display||'';selectMember(r.name,r.role);showAdminBtn();}
   else if(r&&r.status==='unauthorized'){loginMsg('');signOut();}
   else loginMsg('Connection problem. Refresh to try again.',true);
 }
@@ -1538,7 +1571,7 @@ startApp();
     <div style="border:1px solid var(--border2);border-radius:12px;padding:12px;margin-bottom:16px">
       <div id="adm-form-title" style="font-weight:600;margin-bottom:8px">Add a coach</div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
-        <input id="adm-name" placeholder="Name (as shown in the tracker)" class="adm-in">
+        <input id="adm-name" placeholder="First and last name" class="adm-in">
         <input id="adm-email" type="email" placeholder="Email (for signing in)" class="adm-in">
         <input id="adm-cohort" placeholder="Cohort, e.g. Cohort 2" class="adm-in" list="adm-cohorts">
         <select id="adm-role" class="adm-in"><option value="Coach">Coach</option><option value="DHS">Reviewer (Dr. Huda, Nina)</option></select>
@@ -1580,7 +1613,7 @@ startApp();
 .adm-row .who{flex:1;min-width:0}.adm-row .who div{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .adm-tag{font-size:11px;padding:2px 8px;border-radius:10px;background:var(--accent-bg,#EBF0FD);color:var(--accent,#2D5BE3)}</style>
 <script>
-let ADM=[],ADM_EDIT=0,ADM_CONFIRM=0;
+let ADM=[],ADM_EDIT=0,ADM_CONFIRM=0,ADM_SAME='';
 function showAdminBtn(){const b=document.getElementById('admin-btn');if(b)b.style.display=IS_ADMIN?'':'none';const a=document.getElementById('avail-btn');if(a)a.style.display=(TOKEN&&currentRole!=='DHS')?'':'none';}
 function admMsg(t,err){const el=document.getElementById('admin-msg');el.textContent=t||'';el.style.color=err?'#B91C1C':'#1A7F4B';}
 function closeAdmin(){const p=document.getElementById('admin-panel');if(p)p.style.display='none';}
@@ -1598,7 +1631,7 @@ function avDash(f){
   const none=people.filter(m=>!m.availability||!Object.keys(m.availability).length);
   let max=1;const cell={};
   days.forEach(([d])=>slots.forEach(([s])=>{const who=people.filter(m=>m.availability&&(m.availability[d]||[]).indexOf(s)>=0);cell[d+s]=who;max=Math.max(max,who.length);}));
-  const chip=m=>`<span style="display:inline-block;margin:2px 3px 0 0;padding:2px 8px;border-radius:999px;font-size:11px;${m.practiceDone?'background:#F3F4F6;color:#6B7280':'background:#DBEAFE;color:#1E40AF;font-weight:600'}">${esc_(m.name)}</span>`;
+  const chip=m=>`<span style="display:inline-block;margin:2px 3px 0 0;padding:2px 8px;border-radius:999px;font-size:11px;${m.practiceDone?'background:#F3F4F6;color:#6B7280':'background:#DBEAFE;color:#1E40AF;font-weight:600'}">${esc_(m.label)}</span>`;
   let h=`<div style="overflow-x:auto"><table style="width:100%;border-collapse:separate;border-spacing:4px;font-size:13px"><tr><th></th>${slots.map(s=>`<th style="font-weight:600;color:var(--text2);text-align:left;padding:2px 6px">${s[1]}</th>`).join('')}</tr>`;
   days.forEach(([d,name])=>{
     h+=`<tr><td style="font-weight:600;padding-right:6px;white-space:nowrap;vertical-align:top;padding-top:8px">${name}</td>`;
@@ -1609,7 +1642,7 @@ function avDash(f){
     h+='</tr>';});
   h+='</table></div>';
   h+=`<div style="font-size:12px;color:var(--text2);margin-top:6px">✓ = enough people for a session (coach, client and observer). <span style="background:#DBEAFE;color:#1E40AF;padding:1px 6px;border-radius:999px">Blue</span> = still practising, <span style="background:#F3F4F6;color:#6B7280;padding:1px 6px;border-radius:999px">grey</span> = finished, can help.</div>`;
-  h+=none.length?`<div style="margin-top:10px;padding:10px;border-radius:10px;background:#FEF3C7;color:#92400E;font-size:13px"><b>No times ticked (${none.length}):</b> ${none.map(m=>esc_(m.name)).join(', ')}</div>`:`<div style="margin-top:10px;font-size:13px;color:#047857">Everyone has ticked their times.</div>`;
+  h+=none.length?`<div style="margin-top:10px;padding:10px;border-radius:10px;background:#FEF3C7;color:#92400E;font-size:13px"><b>No times ticked (${none.length}):</b> ${none.map(m=>esc_(m.label)).join(', ')}</div>`:`<div style="margin-top:10px;font-size:13px;color:#047857">Everyone has ticked their times.</div>`;
   el.innerHTML=people.length?h:'<div style="font-size:13px;color:var(--text2)">No coaches to show.</div>';
 }
 function esc_(s){return String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
@@ -1624,11 +1657,11 @@ function renderAdmin(){
   try{avDash();}catch(e){}
   const cohorts=[...new Set(ADM.map(m=>m.cohort).filter(Boolean))].sort();
   document.getElementById('adm-cohorts').innerHTML=cohorts.map(c=>`<option value="${esc(c)}">`).join('');
-  const sorted=[...ADM].sort((a,b)=>String(a.cohort||'~').localeCompare(String(b.cohort||'~'))||String(a.name).localeCompare(String(b.name)));
+  const sorted=[...ADM].sort((a,b)=>String(a.cohort||'~').localeCompare(String(b.cohort||'~'))||String(a.display).localeCompare(String(b.display)));
   document.getElementById('adm-list').innerHTML=`<div style="font-size:12px;color:var(--text3);margin-bottom:4px">${ADM.length} people</div>`+sorted.map(m=>`
     <div class="adm-row">
       <input type="checkbox" class="adm-chk" value="${m.row}">
-      <div class="who"><div><b>${esc(m.name)}</b> ${m.role==='DHS'?'<span class="adm-tag">Reviewer</span>':(m.practiceDone?'<span class="adm-tag" style="background:#E6F5EE;color:#1A7F4B">Practice done</span>':'<span class="adm-tag" style="background:#FEF3E2;color:#92530A">Practising</span>')}</div>
+      <div class="who"><div><b>${esc(m.display)}</b> ${m.role==='DHS'?'<span class="adm-tag">Reviewer</span>':(m.practiceDone?'<span class="adm-tag" style="background:#E6F5EE;color:#1A7F4B">Practice done</span>':'<span class="adm-tag" style="background:#FEF3E2;color:#92530A">Practising</span>')}</div>
       <div style="font-size:12px;color:var(--text2)">${esc(m.email)||'<span style="color:#B91C1C">no email: cannot sign in</span>'}</div></div>
       <span class="adm-tag" style="background:#F3F4F6;color:#374151">${esc(m.cohort)||'No cohort'}</span>
       ${m.role==='DHS'?'':`<button class="switch-btn" onclick="openAvail(ADM.find(x=>x.row===${m.row}).name)">Times</button>`}
@@ -1639,9 +1672,9 @@ function renderAdmin(){
 }
 function adminEdit(row){
   const m=ADM.find(x=>x.row===row);if(!m)return;ADM_EDIT=row;
-  document.getElementById('adm-name').value=m.name||'';document.getElementById('adm-email').value=m.email||'';
+  document.getElementById('adm-name').value=m.display||'';document.getElementById('adm-email').value=m.email||'';
   document.getElementById('adm-cohort').value=m.cohort||'';document.getElementById('adm-role').value=m.role==='DHS'?'DHS':'Coach';
-  document.getElementById('adm-form-title').textContent='Edit '+m.name;document.getElementById('adm-save').textContent='Save changes';
+  document.getElementById('adm-form-title').textContent='Edit '+m.display;document.getElementById('adm-save').textContent='Save changes';
   document.getElementById('adm-cancel').style.display='';document.getElementById('admin-panel').scrollTop=0;
 }
 function adminResetForm(){
@@ -1651,9 +1684,10 @@ function adminResetForm(){
 async function adminSave(){
   const v=id=>encodeURIComponent(document.getElementById(id).value.trim());
   const btn=document.getElementById('adm-save');btn.disabled=true;
-  const r=await admCall('action=savemember'+(ADM_EDIT?'&row='+ADM_EDIT:'')+'&name='+v('adm-name')+'&email='+v('adm-email')+'&cohort='+v('adm-cohort')+'&role='+v('adm-role'));
+  const r=await admCall('action=savemember'+(ADM_EDIT?'&row='+ADM_EDIT:'')+'&name='+v('adm-name')+'&email='+v('adm-email')+'&cohort='+v('adm-cohort')+'&role='+v('adm-role')+(ADM_SAME&&ADM_SAME===v('adm-name')+v('adm-email')?'&samename=1':''));
   btn.disabled=false;
   if(!r){admMsg('Connection problem. Try again.',true);return;}
+  ADM_SAME=r.status==='samename'?v('adm-name')+v('adm-email'):'';
   if(r.status!=='ok'){admMsg(r.message||'Could not save.',true);return;}
   admMsg(ADM_EDIT?'Saved.':'Added. They can sign in now with that email.');adminResetForm();await adminLoad();loadAll();
 }
@@ -1661,7 +1695,7 @@ async function adminRemove(row){
   const m=ADM.find(x=>x.row===row);
   const r=await admCall('action=removemember&row='+row);
   if(!r||r.status!=='ok'){admMsg((r&&r.message)||'Could not remove.',true);return;}
-  admMsg((m?m.name:'Coach')+' removed. Their past sessions stay in the history.');await adminLoad();loadAll();
+  admMsg((m?m.display:'Coach')+' removed. Their past sessions stay in the history.');await adminLoad();loadAll();
 }
 async function adminBulkDone(val){
   const rows=[...document.querySelectorAll('.adm-chk:checked')].map(c=>c.value);
@@ -1680,7 +1714,7 @@ async function adminBulkCohort(){
   admMsg(rows.length+' set to '+cohort+'.');await adminLoad();
 }
 function rebuildMemberDropdowns(){
-  ['pf-coach','pf-client'].forEach(id=>{const sel=document.getElementById(id);if(!sel)return;const keep=sel.value;sel.innerHTML=personOptions();sel.value=keep||(id==='pf-coach'?currentMember:'');if(sel.value==='Other')checkName(id);});
+  ['pf-coach','pf-client'].forEach(id=>{const sel=document.getElementById(id);if(!sel)return;const keep=sel.value;sel.innerHTML=personOptions();sel.value=keep||(id==='pf-coach'?currentMember:'');pickShow(id);if(sel.value==='Other')checkName(id);});
 }
 </script>
 <div id="avail-panel" style="display:none;position:fixed;inset:0;background:var(--bg,#fff);z-index:200;overflow:auto">
@@ -1705,7 +1739,7 @@ function avMsg(t,err){const el=document.getElementById('avail-msg');el.textConte
 let AV_FOR='';
 async function openAvail(who){
   AV_FOR=typeof who==='string'?who:'';
-  document.getElementById('avail-title').textContent=AV_FOR?'Availability: '+AV_FOR:'My availability';
+  document.getElementById('avail-title').textContent=AV_FOR?'Availability: '+nm(AV_FOR):'My availability';
   document.getElementById('avail-panel').style.display='block';avMsg('Loading...');
   document.getElementById('avail-grid').innerHTML='';document.getElementById('avail-save').style.display='none';
   const r=await admCall('action=getavailability'+(AV_FOR?'&name='+encodeURIComponent(AV_FOR):''));
@@ -1729,8 +1763,8 @@ async function saveAvail(){
   avMsg(n?`Saved: ${n} time${n>1?'s':''} a week.`:'Saved. You have no times ticked, so you won’t be scheduled.');
 }
 function schedHtml(p){
-  const rows=p.sessions.map(s=>`<tr><td>${s.day} ${s.date.slice(5)}</td><td>${esc(s.slot)}</td><td><b>${esc(s.coach)}</b></td><td>${esc(s.client)}</td><td>${esc(s.observer)}</td></tr>`).join('');
-  const line=(label,arr)=>arr&&arr.length?`<div style="margin-top:6px"><b>${label}:</b> ${arr.map(esc).join(', ')}</div>`:'';
+  const rows=p.sessions.map(s=>`<tr><td>${s.day} ${s.date.slice(5)}</td><td>${esc(s.slot)}</td><td><b>${esc(nm(s.coach))}</b></td><td>${esc(nm(s.client))}</td><td>${esc(nm(s.observer))}</td></tr>`).join('');
+  const line=(label,arr)=>arr&&arr.length?`<div style="margin-top:6px"><b>${label}:</b> ${arr.map(x=>esc(nm(x))).join(', ')}</div>`:'';
   return `<div><b>${p.sessions.length} sessions</b>, ${p.weekStart} to ${p.weekEnd}</div>`+
     (rows?`<table class="av-t" style="margin-top:6px"><tr><th>Day</th><th>Time</th><th>Coach</th><th>Client</th><th>Observer</th></tr>${rows}</table>`:'')+
     (p.noTrainees?'<div style="margin-top:6px">No coaches are in practice right now, so nothing to plan.</div>':'')+line('Helpers (finished coaches)',p.helpersUsed)+line('Not placed this week',p.notPlaced)+line('Still need to tick availability',p.noAvailability);
@@ -1798,7 +1832,7 @@ function renderAssessTodo(){
   const el=document.getElementById('assess-todo');if(!el)return;
   const t=dubaiToday();
   const mine=practiceSessions.filter(s=>s.id&&s.date>=ASSESS_FROM&&s.date<=t&&s.observers.includes(currentMember)&&!assessedBy(s).includes(currentMember)).sort((a,b)=>a.date.localeCompare(b.date));
-  el.innerHTML=mine.map(s=>`<div class="as-card" style="border-color:var(--accent)"><div style="font-weight:700;font-size:15px">Assessment to fill in</div><div style="font-size:13px;color:var(--text2);margin:4px 0 10px">${fmtDate(s.date)} · ${s.slot} · coach ${esc(s.coach)}. The session counts for all three of you once you submit it.</div><button class="submit-btn" onclick="openAssess('${s.id}',${s.observers.indexOf(currentMember)})">Open the form</button></div>`).join('');
+  el.innerHTML=mine.map(s=>`<div class="as-card" style="border-color:var(--accent)"><div style="font-weight:700;font-size:15px">Assessment to fill in</div><div style="font-size:13px;color:var(--text2);margin:4px 0 10px">${fmtDate(s.date)} · ${s.slot} · coach ${esc(nm(s.coach))}. The session counts for all three of you once you submit it.</div><button class="submit-btn" onclick="openAssess('${s.id}',${s.observers.indexOf(currentMember)})">Open the form</button></div>`).join('');
 }
 function asKey(){return 'as_'+TOKEN_KEY+'_'+AS.id+'_'+AS.observer;}
 function asBlank(){return{g:{},c:{},str:['','',''],imp:['','',''],fin:'',ts:0};}
@@ -1820,7 +1854,7 @@ function asAvg(from,n){let t=0,c=0;for(let i=from;i<from+n;i++)if(AS.d.g[i]){t+=
 function asRender(){
   const s=AS.s,d=AS.d,e=AS.edit;let k=0;
   const area=(path,val,ph,rows)=>e?`<textarea class="as-t" rows="${rows||3}" aria-label="${esc(ph)}" data-p="${path}" oninput="asText(this)">${esc(val)}</textarea>`:`<div class="as-read">${esc(val)||'—'}</div>`;
-  let h=`<div class="as-card" style="font-size:14px;line-height:1.6"><b>${fmtDate(s.date)} · ${s.slot}</b> (Dubai time)<br>Coach: <b>${esc(s.coach)}</b><br>Client: ${esc(s.client)}<br>Observer: ${esc(AS.observer)}${!e&&AS.state!=='Submitted'?'<br><b>Draft, not submitted yet</b>':''}</div>
+  let h=`<div class="as-card" style="font-size:14px;line-height:1.6"><b>${fmtDate(s.date)} · ${s.slot}</b> (Dubai time)<br>Coach: <b>${esc(nm(s.coach))}</b><br>Client: ${esc(nm(s.client))}<br>Observer: ${esc(nm(AS.observer))}${!e&&AS.state!=='Submitted'?'<br><b>Draft, not submitted yet</b>':''}</div>
   <div class="as-card"><div class="as-h">Rating scale</div>${AS_SCALE.map((t,i)=>`<div style="font-size:13px;padding:3px 0"><b>${i+1}</b> &nbsp;${t}</div>`).join('')}</div>`;
   AS_FORM.forEach((f,ci)=>{const from=k;
     h+=`<div class="as-card"><div class="as-h"><div>${ci+1}. ${f[0]}</div><span id="as-a${ci}">${asAvg(from,f[1].length)}</span></div>`;
