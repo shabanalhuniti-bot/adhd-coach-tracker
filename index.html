@@ -1734,6 +1734,17 @@ function rebuildMemberDropdowns(){
 <script>
 const AV_DAYS=[['Sat','Saturday'],['Sun','Sunday'],['Mon','Monday'],['Tue','Tuesday'],['Wed','Wednesday'],['Thu','Thursday'],['Fri','Friday']];
 const AV_SLOTS=['5:00–6:00 PM','6:00–7:00 PM','7:00–8:00 PM','8:00–9:00 PM'];
+// The week the next schedule will cover (Dubai time). It closes Thursday 8 PM, when the planner runs.
+function avWeek(now){
+  const d=new Date((now||Date.now())+4*3600e3),hr=d.getUTCHours(),wd=d.getUTCDay(); // UTC getters on a shifted date = Dubai time
+  const day=new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate()));
+  const plus=(x,n)=>new Date(x.getTime()+n*864e5);
+  const f=(x,w)=>(w?['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][x.getUTCDay()]+' ':'')+x.getUTCDate()+' '+['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][x.getUTCMonth()];
+  const reset=day.getTime()===Date.UTC(2027,0,1); // 1 Jan 2027: the 2-8 Jan week is being planned again tonight
+  let sat=plus(day,((6-wd)+7)%7||7);
+  if(!reset&&(wd===5||(wd===4&&hr>=20)))sat=plus(sat,7);
+  return {dates:[0,1,2,3,4,5,6].map(i=>f(plus(sat,i))),from:f(sat,1),to:f(plus(sat,6),1),by:reset?'10 PM tonight':f(plus(sat,-2),1)+', 8 PM'};
+}
 function closeAvail(){const p=document.getElementById('avail-panel');if(p)p.style.display='none';}
 function avMsg(t,err){const el=document.getElementById('avail-msg');el.textContent=t||'';el.style.color=err?'#B91C1C':'#1A7F4B';}
 let AV_FOR='';
@@ -1745,12 +1756,12 @@ async function openAvail(who){
   const r=await admCall('action=getavailability'+(AV_FOR?'&name='+encodeURIComponent(AV_FOR):''));
   if(!r||r.status!=='ok'){avMsg('Could not load your saved times. Close this and try again.',true);return;} // never show an empty table when loading fails
   document.getElementById('avail-save').style.display='';
-  const av=r.availability||{};
+  const av=r.availability||{},wk=avWeek();
   document.getElementById('avail-intro').textContent=(r&&r.practiceDone)
     ?'You’ve finished your practice sessions. Tick times only if you’d like to help new coaches as client or observer. Leave it empty and you won’t be scheduled.'
-    :'Tick every time you can practise each week. Every Thursday evening the tracker plans next week’s sessions from this and emails you. The more you tick, the faster you finish.';
+    :`Next schedule: ${wk.from} to ${wk.to}. Tick every time you can practise and press Save by ${wk.by} (Abu Dhabi time). Your ticks stay for the weeks after, so update them if a week is different. The more you tick, the faster you finish.`;
   document.getElementById('avail-grid').innerHTML='<table class="av-t"><tr><th></th>'+AV_SLOTS.map(x=>`<th>${x.replace(':00','').replace(':00','')}</th>`).join('')+'</tr>'+
-    AV_DAYS.map(([k,l])=>`<tr><td>${l}</td>`+AV_SLOTS.map(sl=>`<td><input type="checkbox" class="av-c" data-d="${k}" data-s="${sl}" ${(av[k]||[]).includes(sl)?'checked':''}></td>`).join('')+'</tr>').join('')+'</table>';
+    AV_DAYS.map(([k,l],i)=>`<tr><td>${l}<div style="font-size:12px;font-weight:400;color:var(--text2)">${wk.dates[i]}</div></td>`+AV_SLOTS.map(sl=>`<td><input type="checkbox" class="av-c" data-d="${k}" data-s="${sl}" ${(av[k]||[]).includes(sl)?'checked':''}></td>`).join('')+'</tr>').join('')+'</table>';
   avMsg(r?'':'Could not load. Try again.',!r);
 }
 async function saveAvail(){
