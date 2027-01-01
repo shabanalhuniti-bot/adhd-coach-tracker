@@ -199,7 +199,7 @@ select:focus,input:focus{outline:none;border-color:var(--accent);}
       <div class="top-avatar" id="top-avatar"></div>
       <div><div class="top-name" id="top-name"></div><div class="top-stage" id="top-stage"></div></div>
     </div>
-    <div style="display:flex;gap:6px"><button class="switch-btn" id="avail-btn" style="display:none" onclick="openAvail()">Availability</button><button class="switch-btn" id="admin-btn" style="display:none" onclick="openAdmin()">Admin</button><button class="switch-btn" onclick="signOut(true)">Sign out</button></div>
+    <div style="display:flex;gap:6px"><button class="switch-btn" id="avail-btn" style="display:none" onclick="openAvail()">Availability</button><button class="switch-btn" id="admin-btn" style="display:none" onclick="openAdmin()">Admin</button><button class="switch-btn" id="prof-btn" onclick="openProfile()">Profile</button></div>
   </div>
   <div class="sync-row" onclick="loadAll()">
     <div class="sync-dot" id="sync-dot"></div><span id="sync-text">Syncing...</span>
@@ -1596,7 +1596,7 @@ async function savePassword(ev){
 }
 async function signOut(tellServer){
   if(tellServer&&TOKEN){try{await fetch(API+'?action=logout'+tok());}catch(e){}}
-  TOKEN=null;IS_ADMIN=false;REVIEW_MODE=false;showAdminBtn();closeAdmin();try{closeAvail();}catch(e){}forgetMe();opening('');SCOPE_ALL=null;
+  TOKEN=null;IS_ADMIN=false;REVIEW_MODE=false;showAdminBtn();closeAdmin();try{closeAvail();closeProfile();profDot(false);}catch(e){}forgetMe();opening('');SCOPE_ALL=null;
   switchMember();
 }
 async function startApp(){
@@ -1608,8 +1608,8 @@ async function startApp(){
   if(TOKEN!==t)return; // signed out or in again meanwhile
   if(r&&r.status==='unauthorized'){signOut();loginMsg('Please sign in again.');return;}
   if(r&&r.status==='ok'){
-    if(!quick){enter(r);return;}
-    rememberMe(r);IS_ADMIN=!!r.admin;MY_DISPLAY=r.display||'';showAdminBtn();if(r.hasPassword===false)askPassword(r);return;
+    if(!quick){enter(r);if(r.hasPhone!==undefined)profDot(!r.hasPhone);return;}
+    if(r.hasPhone!==undefined)profDot(!r.hasPhone);rememberMe(r);IS_ADMIN=!!r.admin;MY_DISPLAY=r.display||'';showAdminBtn();if(r.hasPassword===false)askPassword(r);return;
   }
   if(!quick)opening('Connection problem. Refresh the page to try again.');
 }
@@ -1639,6 +1639,7 @@ document.addEventListener('DOMContentLoaded',startApp);
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
         <input id="adm-name" placeholder="First and last name" class="adm-in">
         <input id="adm-email" type="email" placeholder="Email (for signing in)" class="adm-in">
+        <input id="adm-phone" type="tel" placeholder="WhatsApp, e.g. +971..." class="adm-in">
         <input id="adm-cohort" placeholder="Cohort, e.g. Cohort 2" class="adm-in" list="adm-cohorts">
         <select id="adm-role" class="adm-in"><option value="Coach">Coach</option><option value="DHS">Reviewer (Dr. Huda, Nina)</option></select>
       </div>
@@ -1647,6 +1648,13 @@ document.addEventListener('DOMContentLoaded',startApp);
         <button id="adm-save" onclick="adminSave()" style="padding:9px 16px;border:none;border-radius:10px;background:var(--accent);color:#fff;font-weight:600;cursor:pointer">Add coach</button>
         <button id="adm-cancel" onclick="adminResetForm()" style="display:none;padding:9px 16px;border:1px solid var(--border2);border-radius:10px;background:none;cursor:pointer">Cancel edit</button>
       </div>
+    </div>
+    <div style="border:1px solid var(--border2);border-radius:12px;padding:12px;margin-bottom:16px">
+      <div style="font-weight:600">Add many coaches</div>
+      <div style="font-size:13px;color:var(--text2);margin:4px 0 8px">Paste a list, one coach per line, from Excel, WhatsApp or an email. Each line needs the full name and the email. WhatsApp number and cohort are optional.</div>
+      <textarea id="bk-text" class="adm-in" style="height:110px" aria-label="List of coaches" placeholder="Sara Ali, sara@email.com, +971501234567, Cohort 402&#10;Omar Hassan, omar@email.com" oninput="bulkParse()"></textarea>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0"><input id="bk-cohort" class="adm-in" list="adm-cohorts" aria-label="Cohort for everyone" placeholder="Cohort, if not in the list" oninput="bulkParse()"><select id="bk-goal" class="adm-in" aria-label="What they will do" onchange="bulkParse()"><option value="practice">They do their 9 sessions</option><option value="help">They help others</option></select></div>
+      <div id="bk-out"></div>
     </div>
     <div style="border:1px solid var(--border2);border-radius:12px;padding:12px;margin-bottom:16px">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
@@ -1670,6 +1678,7 @@ document.addEventListener('DOMContentLoaded',startApp);
       <button onclick="adminBulkCohort()" class="switch-btn">Set cohort for selected</button>
       <button onclick="adminBulkDone('Yes')" class="switch-btn">Mark practice done</button>
       <button onclick="adminBulkDone('')" class="switch-btn">Mark still practising</button>
+      <button onclick="adminPause()" class="switch-btn">Pause</button>
     </div>
     <div id="adm-list"></div>
   </div>
@@ -1693,7 +1702,7 @@ function avDash(f){
   const el=document.getElementById('av-dash');if(!el)return;
   const days=[['Sat','Saturday'],['Sun','Sunday'],['Mon','Monday'],['Tue','Tuesday'],['Wed','Wednesday'],['Thu','Thursday'],['Fri','Friday']];
   const slots=[['5:00–6:00 PM','5–6 PM'],['6:00–7:00 PM','6–7 PM'],['7:00–8:00 PM','7–8 PM'],['8:00–9:00 PM','8–9 PM']];
-  const people=(ADM||[]).filter(m=>m.role!=='DHS'&&m.role!=='Reviewer'&&(AV_FILTER==='a'||!m.practiceDone));
+  const people=(ADM||[]).filter(m=>m.role!=='DHS'&&m.role!=='Reviewer'&&!m.paused&&(AV_FILTER==='a'||!m.practiceDone));
   const none=people.filter(m=>!m.availability||!Object.keys(m.availability).length);
   let max=1;const cell={};
   days.forEach(([d])=>slots.forEach(([s])=>{const who=people.filter(m=>m.availability&&(m.availability[d]||[]).indexOf(s)>=0);cell[d+s]=who;max=Math.max(max,who.length);}));
@@ -1727,8 +1736,8 @@ function renderAdmin(){
   document.getElementById('adm-list').innerHTML=`<div style="font-size:12px;color:var(--text3);margin-bottom:4px">${ADM.length} people</div>`+sorted.map(m=>`
     <div class="adm-row">
       <input type="checkbox" class="adm-chk" value="${m.row}">
-      <div class="who"><div><b>${esc(m.display)}</b> ${m.role==='DHS'?'<span class="adm-tag">Reviewer</span>':(m.practiceDone?'<span class="adm-tag" style="background:#E6F5EE;color:#1A7F4B">Practice done</span>':'<span class="adm-tag" style="background:#FEF3E2;color:#92530A">Practising</span>')}</div>
-      <div style="font-size:12px;color:var(--text2)">${esc(m.email)||'<span style="color:#B91C1C">no email: cannot sign in</span>'}</div></div>
+      <div class="who"><div><b>${esc(m.display)}</b> ${m.role==='DHS'?'<span class="adm-tag">Reviewer</span>':(m.paused?'<span class="adm-tag" style="background:#F3F4F6;color:#374151">Paused</span>':m.practiceDone?'<span class="adm-tag" style="background:#E6F5EE;color:#1A7F4B">Practice done</span>':'<span class="adm-tag" style="background:#FEF3E2;color:#92530A">Practising</span>')}</div>
+      <div style="font-size:12px;color:var(--text2)">${esc(m.email)||'<span style="color:#B91C1C">no email: cannot sign in</span>'}</div>${m.phone||m.city?`<div style="font-size:12px;color:var(--text2)">${m.phone?`<a href="https://wa.me/${esc(String(m.phone).replace(/\D/g,''))}" target="_blank" rel="noopener" style="color:var(--accent)">${esc(m.phone)}</a>`:''}${m.phone&&m.city?' · ':''}${esc(m.city)}</div>`:''}</div>
       <span class="adm-tag" style="background:#F3F4F6;color:#374151">${esc(m.cohort)||'No cohort'}</span>
       ${m.role==='DHS'?'':`<button class="switch-btn" onclick="openAvail(ADM.find(x=>x.row===${m.row}).name)">Times</button>`}
       <button class="switch-btn" onclick="adminEdit(${m.row})">Edit</button>
@@ -1738,19 +1747,19 @@ function renderAdmin(){
 }
 function adminEdit(row){
   const m=ADM.find(x=>x.row===row);if(!m)return;ADM_EDIT=row;
-  document.getElementById('adm-name').value=m.display||'';document.getElementById('adm-email').value=m.email||'';
+  document.getElementById('adm-name').value=m.display||'';document.getElementById('adm-email').value=m.email||'';document.getElementById('adm-phone').value=m.phone||'';
   document.getElementById('adm-cohort').value=m.cohort||'';document.getElementById('adm-role').value=m.role==='DHS'?'DHS':'Coach';
   document.getElementById('adm-form-title').textContent='Edit '+m.display;document.getElementById('adm-save').textContent='Save changes';
   document.getElementById('adm-cancel').style.display='';document.getElementById('admin-panel').scrollTop=0;
 }
 function adminResetForm(){
-  ADM_EDIT=0;['adm-name','adm-email','adm-cohort'].forEach(id=>document.getElementById(id).value='');document.getElementById('adm-role').value='Coach';
+  ADM_EDIT=0;['adm-name','adm-email','adm-phone','adm-cohort'].forEach(id=>document.getElementById(id).value='');document.getElementById('adm-role').value='Coach';
   document.getElementById('adm-form-title').textContent='Add a coach';document.getElementById('adm-save').textContent='Add coach';document.getElementById('adm-cancel').style.display='none';
 }
 async function adminSave(){
   const v=id=>encodeURIComponent(document.getElementById(id).value.trim());
   const btn=document.getElementById('adm-save');btn.disabled=true;
-  const r=await admCall('action=savemember'+(ADM_EDIT?'&row='+ADM_EDIT:'')+'&name='+v('adm-name')+'&email='+v('adm-email')+'&cohort='+v('adm-cohort')+'&role='+v('adm-role')+(ADM_SAME&&ADM_SAME===v('adm-name')+v('adm-email')?'&samename=1':''));
+  const r=await admCall('action=savemember'+(ADM_EDIT?'&row='+ADM_EDIT:'')+'&name='+v('adm-name')+'&email='+v('adm-email')+'&phone='+v('adm-phone')+'&cohort='+v('adm-cohort')+'&role='+v('adm-role')+(ADM_SAME&&ADM_SAME===v('adm-name')+v('adm-email')?'&samename=1':''));
   btn.disabled=false;
   if(!r){admMsg('Connection problem. Try again.',true);return;}
   ADM_SAME=r.status==='samename'?v('adm-name')+v('adm-email'):'';
@@ -1769,6 +1778,13 @@ async function adminBulkDone(val){
   const r=await admCall('action=setpracticedone&value='+val+'&rows='+encodeURIComponent(JSON.stringify(rows)));
   if(!r||r.status!=='ok'){admMsg('Could not update.',true);return;}
   admMsg(rows.length+(val?' marked as practice done.':' marked as still practising.'));await adminLoad();
+}
+async function adminPause(){
+  const rows=[...document.querySelectorAll('.adm-chk:checked')].map(c=>c.value);
+  if(!rows.length){admMsg('Tick the coaches first.',true);return;}
+  const r=await admCall('action=setpaused&value=Yes&rows='+encodeURIComponent(JSON.stringify(rows)));
+  if(!r||r.status!=='ok'){admMsg('Could not update.',true);return;}
+  admMsg(rows.length+' paused. They won’t be scheduled. To bring them back, press Mark still practising or Mark practice done.');await adminLoad();
 }
 async function adminBulkCohort(){
   const rows=[...document.querySelectorAll('.adm-chk:checked')].map(c=>c.value);
@@ -1823,7 +1839,7 @@ async function openAvail(who){
   if(!r||r.status!=='ok'){avMsg('Could not load your saved times. Close this and try again.',true);return;} // never show an empty table when loading fails
   document.getElementById('avail-save').style.display='';
   const av=r.availability||{},wk=avWeek();
-  document.getElementById('avail-intro').textContent=(r&&r.practiceDone)
+  document.getElementById('avail-intro').textContent=r.paused?'You’re paused, so you won’t be scheduled. To come back, open Profile and choose to practise or help.':(r&&r.practiceDone)
     ?'You’ve finished your practice sessions. Tick times only if you’d like to help new coaches as client or observer. Leave it empty and you won’t be scheduled.'
     :`Next schedule: ${wk.from} to ${wk.to}. Tick every time you can practise and press Save by ${wk.by} (Abu Dhabi time). Your ticks stay for the weeks after, so update them if a week is different. The more you tick, the faster you finish.`;
   document.getElementById('avail-grid').innerHTML='<table class="av-t"><tr><th></th>'+AV_SLOTS.map(x=>`<th>${x.replace(':00','').replace(':00','')}</th>`).join('')+'</tr>'+
@@ -2000,6 +2016,8 @@ async function asReopen(){const a=AS;const r=await admCall('action=reopenassessm
       <label class="su-l" for="su-name">Full name</label><input id="su-name" class="su-i" autocomplete="name" maxlength="60" placeholder="First and last name">
       <label class="su-l" for="su-email">Email</label><input id="su-email" class="su-i" type="email" autocomplete="email" maxlength="120" placeholder="You will sign in with this email">
       <label class="su-l" for="su-pass">Choose a password</label><div style="position:relative"><input id="su-pass" class="su-i" type="password" autocomplete="new-password" maxlength="100" placeholder="8 or more characters" style="padding-right:64px!important"><button type="button" class="lg-eye" onclick="pwEye(this,'su-pass')">Show</button></div>
+      <label class="su-l" for="su-phone">WhatsApp number</label><input id="su-phone" class="su-i" type="tel" inputmode="tel" autocomplete="tel" maxlength="25" placeholder="+971 50 123 4567">
+      <div style="font-size:12px;color:var(--text2);margin-top:4px">With the country code. Only the admin can see it.</div>
       <label class="su-l" for="su-group">Your group or cohort <span style="font-weight:400;color:var(--text2)">(optional)</span></label><input id="su-group" class="su-i" maxlength="40" placeholder="Example: Cohort 401">
       <input id="su-web" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px">
       <div class="su-l">What would you like to do?</div>
@@ -2036,11 +2054,12 @@ async function sendSignup(){
   if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v('su-email'))){msg('Please enter a valid email.');return;}
   const pass=document.getElementById('su-pass').value;
   if(pass.length<8){msg('The password needs at least 8 characters.');return;}
+  if(v('su-phone').replace(/\D/g,'').length<8){msg('Please enter your WhatsApp number with the country code.');return;}
   if(!goal){msg('Please choose what you would like to do.');return;}
   if(!Object.keys(av).length){msg('Please tick at least one time.');return;}
   const b=document.getElementById('su-send');b.disabled=true;b.textContent='Sending...';msg('');
   let r=null;
-  try{r=await fetch(API,{method:'POST',body:new URLSearchParams({action:'signup',k:await pwKey(v('su-email'),pass),name:v('su-name'),email:v('su-email'),group:v('su-group'),goal,website:v('su-web'),availability:JSON.stringify(av)})}).then(x=>x.json());}catch(e){}
+  try{r=await fetch(API,{method:'POST',body:new URLSearchParams({action:'signup',k:await pwKey(v('su-email'),pass),name:v('su-name'),email:v('su-email'),phone:v('su-phone'),group:v('su-group'),goal,website:v('su-web'),availability:JSON.stringify(av)})}).then(x=>x.json());}catch(e){}
   b.disabled=false;b.textContent='Sign up';
   if(!r){msg('Connection problem. Please try again.');return;}
   if(r.status==='exists'){msg('This email is already registered. Press Sign in instead at the top.');return;}
@@ -2141,6 +2160,98 @@ async function openRec(id){
     ${/^https:\/\//.test(r.link)?`<a href="${esc(r.link)}" target="_blank" rel="noopener noreferrer" style="${big}background:var(--accent);color:#fff">Watch the video</a>`:'<div style="font-size:14px;color:var(--text2);margin-bottom:8px">No video link yet.</div>'}
     ${r.fileId?`<button onclick="openFile('${esc(r.fileId)}')" style="${big}background:var(--purple-bg);color:var(--purple);border:none">Download the transcript</button><div style="font-size:12px;color:var(--text2);margin-bottom:8px">${esc(r.fileName)}</div>`:'<div style="font-size:14px;color:var(--text2);margin-bottom:8px">No transcript yet.</div>'}
     <button class="switch-btn" onclick="closeMs()">Close</button>`);
+}
+</script>
+
+<div id="prof-panel" style="display:none;position:fixed;inset:0;background:var(--bg,#fff);z-index:200;overflow:auto">
+  <div style="max-width:560px;margin:0 auto;padding:16px 16px 48px">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px"><div style="font-size:20px;font-weight:700">My profile</div><button class="switch-btn" onclick="closeProfile()">Close</button></div>
+    <div id="prof-body"></div>
+  </div>
+</div>
+<script>
+// ─── PROFILE ───
+let PROF=null;
+function closeProfile(){const p=document.getElementById('prof-panel');if(p)p.style.display='none';}
+function profDot(need){const b=document.getElementById('prof-btn');if(b)b.innerHTML='Profile'+(need?' <span aria-label="needs your WhatsApp number" style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#E5484D;vertical-align:middle"></span>':'');}
+async function openProfile(){
+  document.getElementById('prof-panel').style.display='block';document.getElementById('prof-panel').scrollTop=0;
+  document.getElementById('prof-body').innerHTML='<div class="empty-state">Loading...</div>';
+  const r=await admCall('action=getprofile');
+  if(!r||r.status!=='ok'){document.getElementById('prof-body').innerHTML='<div class="empty-state">Could not load your profile. Close it and try again.</div>';return;}
+  PROF=r;renderProfile();
+}
+function profState(){return(document.querySelector('input[name=pr-state]:checked')||{}).value||'';}
+function profHint(){
+  const el=document.getElementById('pr-hint');if(!el)return;const s=profState(),t=PROF.times;
+  el.innerHTML=(s==='pause'?'You won’t be put in any new sessions, and you won’t get reminders to add times. Your times and your progress are kept.':t?`You have ${t} time${t>1?'s':''} ticked. <button type="button" class="switch-btn" onclick="closeProfile();openAvail()">Change my times</button>`:'<b style="color:#B45309">You have no times ticked, so you won’t be scheduled yet.</b> <button type="button" class="switch-btn" onclick="closeProfile();openAvail()">Add my times</button>')+
+    (PROF.ahead&&s!==PROF.state&&s!=='practice'?`<div style="margin-top:8px;color:#B45309">You still have ${PROF.ahead} booked session${PROF.ahead>1?'s':''}. ${PROF.ahead>1?'They stay':'It stays'} booked. If you can’t make ${PROF.ahead>1?'them':'it'}, tell the other two and Shaban.</div>`:'');
+}
+function renderProfile(){
+  const p=PROF,coach=p.role==='Coach',st=getMemberStats(currentMember),f=(id,l,v,at,note)=>`<label class="su-l" for="${id}">${l}</label><input id="${id}" class="lg-i" value="${esc(v)}" ${at||''}>${note?`<div style="font-size:12px;color:var(--text2);margin-top:4px">${note}</div>`:''}`;
+  const o=(v,t,d,off)=>`<label class="su-o" ${off?'style="opacity:.5;cursor:default"':''}><input type="radio" name="pr-state" value="${v}" ${p.state===v?'checked':''} ${off?'disabled':''} onchange="profHint()"><span><b>${t}</b><br>${d}</span></label>`;
+  const bar=(l,n)=>`<div style="flex:1;text-align:center;background:var(--surface2);border-radius:10px;padding:10px 4px"><div style="font-size:18px;font-weight:700">${Math.min(n,3)}/3</div><div style="font-size:12px;color:var(--text2)">${l}</div></div>`;
+  document.getElementById('prof-body').innerHTML=
+    (coach?`<div class="as-card"><div style="font-weight:700;font-size:16px;margin-bottom:10px">My practice</div>
+      ${o('practice','I’m doing my 9 practice sessions',p.finished?'You’ve finished all 9. Well done!':'Schedule me as coach, client and observer',p.finished)}
+      ${o('help','I’m helping other coaches','Schedule me only as client or observer, when someone is needed')}
+      ${o('pause','Pause: don’t schedule me','For a break, or if you no longer want to practise. Come back any time')}
+      <div id="pr-hint" style="font-size:13px;color:var(--text2);line-height:1.6;margin:4px 2px 0"></div>
+      <div style="display:flex;gap:8px;margin-top:14px">${bar('As coach',st.coachSessions)}${bar('As client',st.clientSessions)}${bar('As observer',st.obsSessions)}</div></div>`:'')+
+    `<div class="as-card"><div style="font-weight:700;font-size:16px">My details</div>
+      ${f('pr-name','Name',p.name,'autocomplete="name" maxlength="60"')}
+      ${f('pr-phone','WhatsApp number',p.phone,'type="tel" inputmode="tel" autocomplete="tel" maxlength="25" placeholder="+971 50 123 4567"','With the country code. Only the admin can see it.')}
+      ${f('pr-city','City and country',p.city,'maxlength="60" placeholder="Example: Abu Dhabi, UAE"')}
+      ${f('pr-email','Email',p.email,'readonly style="opacity:.7"','You sign in with this email. To change it, ask the admin.')}
+      ${coach?f('pr-cohort','Cohort',p.cohort||'Not set','readonly style="opacity:.7"'):''}</div>
+    <div id="pr-msg" role="alert" style="font-size:14px;text-align:center;min-height:20px;margin-bottom:8px"></div>
+    <button id="pr-save" onclick="saveProfile()" style="width:100%;padding:14px;border:none;border-radius:10px;background:var(--accent);color:#fff;font-size:16px;font-weight:600;cursor:pointer">Save</button>
+    <details class="as-card" style="margin-top:16px"><summary style="font-weight:600;font-size:15px;cursor:pointer">Change my password</summary>
+      <form onsubmit="changePass(event)" style="margin-top:10px;display:flex;flex-direction:column;gap:10px"><input type="email" autocomplete="username" value="${esc(p.email)}" style="display:none">
+        <input id="cp-old" class="lg-i" type="password" autocomplete="current-password" aria-label="Current password" placeholder="Current password">
+        <div style="position:relative"><input id="cp-new" class="lg-i" type="password" autocomplete="new-password" aria-label="New password" placeholder="New password, 8 or more characters" style="padding-right:64px!important"><button type="button" class="lg-eye" onclick="pwEye(this,'cp-new')">Show</button></div>
+        <div id="cp-msg" role="alert" style="font-size:13px;min-height:18px"></div><button id="cp-go" class="switch-btn" type="submit" style="padding:10px">Change password</button></form></details>
+    <button class="switch-btn" style="width:100%;padding:12px;margin-top:12px;color:#B91C1C" onclick="closeProfile();signOut(true)">Sign out</button>`;
+  profHint();
+}
+function prMsg(t,ok){const e=document.getElementById('pr-msg');e.textContent=t;e.style.color=ok?'#1A7F4B':'#B91C1C';}
+async function saveProfile(){
+  const v=id=>document.getElementById(id).value.trim(),b=document.getElementById('pr-save');b.disabled=true;prMsg('');
+  const r=await apiPost({action:'saveprofile',name:v('pr-name'),phone:v('pr-phone'),city:v('pr-city'),state:profState()});b.disabled=false;
+  if(!r){prMsg('Connection problem. Please try again.');return;}
+  if(r.status!=='ok'){prMsg(r.message||'Could not save. Please try again.');return;}
+  PROF=r;MY_DISPLAY=r.name;renderProfile();prMsg({practice:'Saved. You’ll be scheduled for your 9 sessions.',help:'Saved. You’ll be scheduled only to help others.',pause:'Saved. You’re paused and won’t be scheduled.'}[r.role==='Coach'?r.state:'']||'Saved.',true);
+  profDot(!r.phone);loadAll();
+}
+async function changePass(ev){
+  ev.preventDefault();const m=(t,ok)=>{const e=document.getElementById('cp-msg');e.textContent=t;e.style.color=ok?'#1A7F4B':'#B91C1C';},o=document.getElementById('cp-old').value,n=document.getElementById('cp-new').value;
+  if(n.length<8){m('The new password needs at least 8 characters.');return;}
+  const b=document.getElementById('cp-go');b.disabled=true;m('');
+  const r=await apiPost({action:'changepassword',old:await pwKey(PROF.email,o),k:await pwKey(PROF.email,n)});b.disabled=false;
+  if(!r||r.status!=='ok'){m((r&&r.message)||'Could not change it. Please try again.');return;}
+  document.getElementById('cp-old').value='';document.getElementById('cp-new').value='';m('Your password is changed.',true);
+}
+// ─── ADMIN: add many coaches ───
+let BULK=[];
+function bulkParse(){
+  const def=document.getElementById('bk-cohort').value.trim(),goal=document.getElementById('bk-goal').value,have={};ADM.forEach(m=>{if(m.email)have[m.email.trim().toLowerCase()]=1;});
+  BULK=document.getElementById('bk-text').value.split(/\r?\n/).map(l=>l.replace(/[<>"“”]/g,' ').trim()).filter(Boolean).map(l=>{
+    const em=(l.match(/[^\s,;|\t]+@[^\s,;|\t]+\.[A-Za-z]{2,}/)||[''])[0].replace(/^mailto:/i,'');let rest=em?l.replace(em,'\t'):l;
+    const ph=(rest.match(/(?:\+|\b00)?\d[\d ().\-]{7,}\d/)||[''])[0];if(ph)rest=rest.replace(ph,'\t');
+    const parts=rest.split(/[\t,،;|]+/).map(x=>x.replace(/^[\s\d.)\-•:]+(?=\D)/,'').trim()).filter(x=>x&&/[^\W_]|[^\x00-\x7f]/.test(x));
+    if(!em&&/name|email|اسم/i.test(l)&&!ph)return null; // a heading row
+    const x={name:(parts[0]||'').replace(/\s+/g,' '),email:em,phone:ph.trim(),cohort:parts[1]||def,goal};
+    x.bad=!em?'No email':x.name.split(' ').length<2?'First and last name needed':have[em.toLowerCase()]?'Already here':'';if(em)have[em.toLowerCase()]=1;return x;}).filter(Boolean);
+  const ok=BULK.filter(x=>!x.bad).length;
+  document.getElementById('bk-out').innerHTML=!BULK.length?'':`<div style="overflow:auto;max-height:320px"><table class="av-t" style="font-size:13px;min-width:480px"><tr><th>Name</th><th style="text-align:left">Email</th><th style="text-align:left">WhatsApp</th><th style="text-align:left">Cohort</th><th></th></tr>${BULK.map(x=>`<tr style="${x.bad?'opacity:.75':''}"><td>${esc(x.name)||'—'}</td><td style="text-align:left">${esc(x.email)||'—'}</td><td style="text-align:left">${esc(x.phone)||'—'}</td><td style="text-align:left">${esc(x.cohort)||'—'}</td><td style="white-space:nowrap;color:${x.bad?'#B45309':'#1A7F4B'}">${x.bad||'Ready'}</td></tr>`).join('')}</table></div>
+    <button id="bk-go" class="switch-btn" style="margin-top:10px;color:#fff;background:var(--accent);border-color:var(--accent)" ${ok?'':'disabled'} onclick="bulkGo()">Add ${ok} coach${ok===1?'':'es'}</button>${ok<BULK.length?`<span style="font-size:13px;color:var(--text2);margin-left:8px">${BULK.length-ok} will be left out</span>`:''}`;
+}
+async function bulkGo(){
+  const list=BULK.filter(x=>!x.bad),b=document.getElementById('bk-go');if(!list.length)return;b.disabled=true;b.textContent='Adding...';
+  const r=await apiPost({action:'bulkadd',list:JSON.stringify(list.map(({name,email,phone,cohort,goal})=>({name,email,phone,cohort,goal})))});
+  if(!r||r.status!=='ok'){b.disabled=false;b.textContent='Try again';admMsg((r&&r.message)||'Could not add them. Try again.',true);return;}
+  const no=r.results.filter(x=>x.result!=='added');document.getElementById('bk-text').value='';await adminLoad();loadAll();
+  document.getElementById('bk-out').innerHTML=`<div style="font-size:14px;color:#1A7F4B;font-weight:600">${r.added} added.${no.length?` <span style="color:#B45309">Left out: ${no.map(x=>esc(x.email)).join(', ')}</span>`:''}</div><div style="font-size:13px;color:var(--text2);margin:8px 0">The tracker doesn’t email them. Send them this message:</div><textarea id="bk-msg" class="adm-in" readonly style="height:150px">Hi, you’ve been added to the coaching tracker. To get in:\n1. Open ${location.origin+location.pathname}\n2. Type this email address and press “Forgot password, or no password yet?”\n3. Type the code you get by email and choose your password.\n4. Open Availability and tick the times you can practise, then Save.</textarea><button class="switch-btn" style="margin-top:6px" onclick="navigator.clipboard.writeText(document.getElementById('bk-msg').value).then(()=>this.textContent='Copied')">Copy message</button>`;
 }
 </script>
 
