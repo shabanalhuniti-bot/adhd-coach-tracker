@@ -313,8 +313,8 @@ select:focus,input:focus{outline:none;border-color:var(--accent);}
   <!-- SESSIONS -->
   <div id="screen-sessions" class="screen">
     <div class="tab-pills" id="sess-scope" style="display:none">
-      <button class="tab-pill active" id="scope-all" onclick="setScope(true)">Everyone's sessions</button>
-      <button class="tab-pill" id="scope-mine" onclick="setScope(false)">Only mine</button>
+      <button class="tab-pill active" id="scope-mine" onclick="setScope(false)">Only mine</button>
+      <button class="tab-pill" id="scope-all" onclick="setScope(true)">Everyone's sessions</button>
     </div>
     <div class="tab-pills">
       <button class="tab-pill active" id="sess-tab-p" onclick="switchSessTab('p')">Practice</button>
@@ -920,11 +920,12 @@ async function sendReview(coach,n){
 }
 
 // Admin can see and change everyone's sessions.
-let SCOPE_ALL=true;
+let SCOPE_ALL=null; // starts on Only mine, except for reviewers, who have no sessions of their own
 function isAdm(){try{return IS_ADMIN===true;}catch(e){return false;}}
 function setScope(all){SCOPE_ALL=all;renderSessions();}
 function renderSessions(){
   const canAll=isAdm()||currentRole==='DHS';
+  if(SCOPE_ALL===null)SCOPE_ALL=currentRole==='DHS';
   const everyone=canAll&&SCOPE_ALL;
   document.getElementById('sess-scope').style.display=canAll?'':'none';
   document.getElementById('scope-all').classList.toggle('active',SCOPE_ALL);
@@ -1595,7 +1596,7 @@ async function savePassword(ev){
 }
 async function signOut(tellServer){
   if(tellServer&&TOKEN){try{await fetch(API+'?action=logout'+tok());}catch(e){}}
-  TOKEN=null;IS_ADMIN=false;REVIEW_MODE=false;showAdminBtn();closeAdmin();try{closeAvail();}catch(e){}forgetMe();opening('');
+  TOKEN=null;IS_ADMIN=false;REVIEW_MODE=false;showAdminBtn();closeAdmin();try{closeAvail();}catch(e){}forgetMe();opening('');SCOPE_ALL=null;
   switchMember();
 }
 async function startApp(){
