@@ -2304,7 +2304,7 @@ function pastShow(table,shift){
     <div style="overflow:auto;max-height:340px;border:1px solid var(--border2);border-radius:10px"><table class="av-t" style="font-size:13px;min-width:560px"><tr><th style="padding-left:8px">Check</th><th style="text-align:left">Date</th><th style="text-align:left">Client</th><th style="text-align:left">Contact</th><th>Minutes</th><th></th></tr>${sorted.map(x=>`<tr><td style="padding-left:8px;min-width:78px;color:${x.bad?'#B45309':'#1A7F4B'}">${x.bad||'Ready'}</td><td style="white-space:nowrap;text-align:left">${x.date?fmtDate(x.date):esc(x.raw)||'—'}</td><td style="text-align:left">${esc(x.client)||'—'}${x.type==='Group'?` <span style="color:var(--text2)">(group of ${x.size||'?'})</span>`:''}</td><td style="text-align:left">${esc(x.email||x.phone)||'—'}</td><td>${x.minutes||'—'}</td><td style="white-space:nowrap">${x.paid||'—'}</td></tr>`).join('')}</table></div>
     ${over?'<div style="font-size:13px;color:#B45309;margin-top:8px">Up to 300 sessions at a time. Please split the file.</div>':''}<button class="submit-btn" id="past-go" style="margin-top:12px" ${ok.length&&!over?'':'disabled'} onclick="pastGo()">Add ${ok.length} session${ok.length===1?'':'s'}</button>`;
 }
-function hrs(m){const h=m/60;return(Number.isInteger(h)?h:h.toFixed(1))+' hour'+(h===1?'':'s');}
+function hrs(m){const h=m/60;return +h.toFixed(2)+' hour'+(h===1?'':'s');}
 async function pastFile(inp){
   const f=inp.files[0],el=document.getElementById('past-out');if(!f)return;document.getElementById('past-text').value='';el.innerHTML='<div class="empty-state">Reading the file...</div>';
   try{
