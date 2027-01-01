@@ -230,7 +230,7 @@ select:focus,input:focus{outline:none;border-color:var(--accent);}
     <div class="tab-pills">
       <button class="tab-pill active" id="log-tab-p" onclick="switchLogTab('p')">Practice</button>
       <button class="tab-pill" id="log-tab-c" onclick="switchLogTab('c')">Coaching</button>
-      <button class="tab-pill" id="log-tab-bulk" onclick="switchLogTab('bulk')">Bulk add</button>
+      <button class="tab-pill" id="log-tab-bulk" onclick="switchLogTab('bulk')">Past sessions</button>
     </div>
     <div id="log-p">
       <div class="form-card">
@@ -286,6 +286,8 @@ select:focus,input:focus{outline:none;border-color:var(--accent);}
           <div class="form-group full"><label>Client name</label><input type="text" id="cf-client-name" placeholder="Full name"/></div>
           <div class="form-group"><label>Client phone</label><input type="tel" id="cf-client-phone" placeholder="+971..."/></div>
           <div class="form-group"><label>Client email</label><input type="email" id="cf-client-email" placeholder="email@..."/></div>
+          <div class="form-group"><label>Length (minutes)</label><input type="text" inputmode="numeric" id="cf-min" maxlength="3" placeholder="60" value="60"/></div>
+      <div class="form-group"><label>Paid or pro bono</label><select id="cf-paid"><option value="">Choose</option><option>Paid</option><option>Pro bono</option></select></div>
           <div class="form-group full">
             <label>Observer — optional</label>
             <input type="text" id="cf-observer" placeholder="Name or leave blank"/>
@@ -296,16 +298,17 @@ select:focus,input:focus{outline:none;border-color:var(--accent);}
     </div>
     <div id="log-c-bulk" style="display:none">
       <div class="form-card">
-        <div class="form-section-title">⚡ Bulk add past coaching sessions</div>
+        <div class="form-section-title">Add past coaching sessions</div>
         <div id="bulk-msg" style="display:none" class="msg"></div>
-        <div style="font-size:13px;color:var(--text2);margin-bottom:1rem;line-height:1.6">Already completed sessions you haven't logged yet? Enter the total number and a date range — they'll be added as completed sessions assigned to you.</div>
-        <div class="form-grid">
-          <div class="form-group full"><label>Number of sessions to add</label><input type="number" id="bulk-count" min="1" max="200" placeholder="e.g. 45"/></div>
-          <div class="form-group"><label>From date</label><input type="date" id="bulk-from"/></div>
-          <div class="form-group"><label>To date</label><input type="date" id="bulk-to"/></div>
-          <div class="form-group full"><label>Client name (optional — can be general)</label><input type="text" id="bulk-client" placeholder="e.g. Various clients"/></div>
-        </div>
-        <button class="submit-btn" id="bulk-submit-btn" onclick="submitBulk()">Add sessions</button>
+        <div style="font-size:14px;color:var(--text2);margin-bottom:1rem;line-height:1.6">For sessions with real clients that you did before and haven’t logged here. Practice sessions don’t go here.</div>
+        <div style="font-weight:600;font-size:15px;margin-bottom:6px">1. Fill in the template</div>
+        <a href="past-sessions-template.xlsx" download class="switch-btn" style="display:inline-block;text-decoration:none;padding:10px 16px;font-weight:600;color:var(--accent)">Download the Excel template</a>
+        <div style="font-size:13px;color:var(--text2);margin:6px 0 18px;line-height:1.5">One row per session: date, client, contact, minutes, and paid or pro bono. It also opens in Google Sheets and Numbers.</div>
+        <div style="font-weight:600;font-size:15px;margin-bottom:6px">2. Choose your file</div>
+        <input type="file" id="past-file" aria-label="Your filled template" accept=".xlsx,.csv,.txt,.tsv" onchange="pastFile(this)" style="font-size:14px;max-width:100%">
+        <details style="margin:12px 0 4px"><summary style="font-size:14px;color:var(--text2);cursor:pointer">Or paste the rows instead</summary><textarea id="past-text" aria-label="Pasted sessions" oninput="pastShow(readText(this.value))" style="width:100%;box-sizing:border-box;height:120px;margin-top:8px;padding:10px;font-size:14px;border:1px solid var(--border2);border-radius:10px;background:var(--surface);color:var(--text)" placeholder="Copy the rows from Excel, with the headings, and paste them here"></textarea></details>
+        <div style="font-size:13px;color:var(--text2);margin:10px 0 14px">You’ll see every session before anything is added. Only you, the admin and the reviewers can see client details.</div>
+        <div id="past-out"></div>
       </div>
     </div>
   </div>
@@ -382,6 +385,8 @@ select:focus,input:focus{outline:none;border-color:var(--accent);}
       <div class="form-group full"><label>Client name</label><input type="text" id="ec-client-name"/></div>
       <div class="form-group"><label>Client phone</label><input type="tel" id="ec-client-phone"/></div>
       <div class="form-group"><label>Client email</label><input type="email" id="ec-client-email"/></div>
+      <div class="form-group"><label>Length (minutes)</label><input type="text" inputmode="numeric" id="ec-min" maxlength="3" placeholder="60"/></div>
+      <div class="form-group"><label>Paid or pro bono</label><select id="ec-paid"><option value="">Choose</option><option>Paid</option><option>Pro bono</option></select></div>
       <div class="form-group full"><label>Observer</label><input type="text" id="ec-observer"/></div>
       <div class="form-group full">
         <label>Status</label>
@@ -527,7 +532,7 @@ async function loadAll(){
       slot:r[1],coach:r[2],
       clientName:r[3],clientPhone:r[4],clientEmail:r[5],
       observer:r[6]||'',
-      status:parseStatus(r[7])
+      status:parseStatus(r[7]),minutes:Number(r[9])||0,paid:String(r[10]||''),type:String(r[11]||''),size:Number(r[12])||0,notes:String(r[13]||'')
     }));
     // Members: A=Name B=Track C=Role
     const mRaw=raw.members||[];
@@ -748,7 +753,7 @@ function renderJourney(){
     </div>`;
 
   // Stage 2 — LDPA and Stage 3 — ICF, each with 3 milestones
-  const ldpaLocked=!s1done, icfLocked=!stats.ldpaDone;
+  const ldpaLocked=!s1done&&!stats.completedCoaching, icfLocked=!stats.ldpaDone;
   document.getElementById('stage2-card').innerHTML=phaseCard('LDPA coaching','50 sessions with real clients · 2 milestones',stats,[1,2],50,ldpaLocked,stats.ldpaDone);
   document.getElementById('stage3-card').innerHTML=phaseCard('ICF coaching','Continue to 100 sessions · 3 milestones, then the ICF test',stats,[3,4,5],100,icfLocked,stats.icfDone);
 }
@@ -846,7 +851,7 @@ function renderDHSDashboard(){
     const where=!st.practiceDone?'Practice':st.ldpaDone?'ICF':'LDPA';
     html+=`<div style="background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);margin-bottom:6px;padding:10px 14px;">
       <div style="font-weight:600;font-size:14px;color:var(--text)">${esc(nm(c.name))}</div>
-      <div style="font-size:11px;color:var(--text2);">${where} · ${st.completedCoaching} coaching sessions · ${last}/6 milestones approved</div></div>`;
+      <div style="font-size:11px;color:var(--text2);">${where} · ${st.completedCoaching} coaching sessions · ${last}/5 milestones approved</div></div>`;
   });
   document.getElementById('journey-hero').innerHTML=html;
   ['streak-area','stage1-card','stage2-card','stage3-card'].forEach(id=>document.getElementById(id).innerHTML='');
@@ -959,23 +964,24 @@ function renderSessions(){
     </div>`;
   }).join(''):'<div class="empty-state">No practice sessions yet</div>';
 
-  document.getElementById('sess-c').innerHTML=myC.length?[...myC].reverse().map(s=>`
+  document.getElementById('sess-c').innerHTML=(everyone?'':hoursLine(myC))+(myC.length?[...myC].reverse().map(s=>`
     <div class="session-item">
       <div class="session-item-top">
-        <span class="session-item-date">${fmtDate(s.date)} · ${s.slot}</span>
+        <span class="session-item-date">${fmtDate(s.date)} · ${esc(s.slot)}</span>
         <span class="srb ${s.status==='Complete'?'srb-complete':'srb-booked'}">${s.status}</span>
       </div>
       <div class="session-badges">
         ${everyone?`<span class="srb srb-coach">${esc(nm(s.coach))||'—'}</span>`:''}<span class="srb srb-client">${esc(s.clientName)||'—'}</span>
         ${s.clientPhone?`<span class="srb" style="background:var(--surface2);color:var(--text2)">${esc(s.clientPhone)}</span>`:''}
         ${s.observer?`<span class="srb srb-obs">👁 ${esc(nm(s.observer))}</span>`:''}
+        ${s.minutes?`<span class="srb" style="background:var(--surface2);color:var(--text2)">${s.minutes} min${s.paid?' · '+esc(s.paid):''}${s.type==='Group'?' · group of '+s.size:''}</span>`:''}
       </div>
       <div class="session-actions">
         ${s.status!=='Complete'?`<button class="sa-btn sa-mark" onclick="markComplete('coaching',${s.rowIndex})">Mark complete</button>`:''}
         <button class="sa-btn" style="background:var(--accent-bg);color:var(--accent)" onclick="openEditCoaching(${s.rowIndex})">Edit</button>
         <button class="sa-btn sa-del" onclick="askDelete('coaching',${s.rowIndex})">Delete</button>
       </div>
-    </div>`).join(''):'<div class="empty-state">No coaching sessions yet</div>';
+    </div>`).join(''):'<div class="empty-state">No coaching sessions yet</div>');
 }
 
 // LEADERBOARD
@@ -1164,11 +1170,14 @@ async function submitCoaching(){
   const clientEmail=document.getElementById('cf-client-email').value.trim();
   const observer=document.getElementById('cf-observer').value.trim();
   if(!date||!slot||!clientName){showMsg('c-msg','err','Date, slot and client name are required.');return;}
+  const mins=pMin(document.getElementById('cf-min').value),paid=document.getElementById('cf-paid').value;
+  if(!(mins>=10&&mins<=480)){showMsg('c-msg','err','Please enter the length in minutes, for example 60.');return;}
+  if(!paid){showMsg('c-msg','err','Please choose paid or pro bono.');return;}
   const btn=document.getElementById('c-submit-btn');
   btn.disabled=true;btn.textContent='Saving...';
   showMsg('c-msg','info','Saving to sheet...');
   const row=[date,slot,currentMember,clientName,clientPhone,clientEmail,observer,'Booked',new Date().toISOString()];
-  const result=await apiCallWithResponse('action=add&sheet=coaching&row='+encodeURIComponent(JSON.stringify(row)));
+  const result=await apiCallWithResponse('action=add&sheet=coaching&minutes='+mins+'&paid='+encodeURIComponent(paid)+'&row='+encodeURIComponent(JSON.stringify(row)));
   await loadAll();
   if(result&&result.status==='duplicate'){showMsg('c-msg','err','This session already exists (same date, slot and coach).');btn.disabled=false;btn.textContent='Book session';return;}
   if(result&&result.status==='locked'){showMsg('c-msg','err','Locked: submit your milestone at session '+result.at+' and wait for approval before logging more sessions.');btn.disabled=false;btn.textContent='Book session';return;}
@@ -1176,7 +1185,7 @@ async function submitCoaching(){
   document.getElementById('cf-client-name').value='';
   document.getElementById('cf-client-phone').value='';
   document.getElementById('cf-client-email').value='';
-  document.getElementById('cf-observer').value='';
+  document.getElementById('cf-observer').value='';document.getElementById('cf-paid').value='';
   btn.disabled=false;btn.textContent='Book session';
 }
 
@@ -1227,13 +1236,14 @@ async function saveEditPractice(){
 function openEditCoaching(rowIndex){
   const s=coachingSessions.find(s=>s.rowIndex===rowIndex);
   if(!s)return;
-  const sOpts=SLOTS.map(sl=>`<option value="${sl}" ${sl===s.slot?'selected':''}>${sl}</option>`).join('');
+  const sOpts=(SLOTS.includes(s.slot)||!s.slot?SLOTS:[s.slot,...SLOTS]).map(sl=>`<option value="${esc(sl)}" ${sl===s.slot?'selected':''}>${esc(sl)}</option>`).join('');
   document.getElementById('ec-date').value=s.date;
   document.getElementById('ec-slot').innerHTML=sOpts;
   document.getElementById('ec-client-name').value=s.clientName||'';
   document.getElementById('ec-client-phone').value=s.clientPhone||'';
   document.getElementById('ec-client-email').value=s.clientEmail||'';
   document.getElementById('ec-observer').value=s.observer||'';
+  document.getElementById('ec-min').value=s.minutes||'';document.getElementById('ec-paid').value=s.paid||'';
   document.getElementById('ec-status').value=s.status||'Booked';
   document.getElementById('ec-save-btn').dataset.row=rowIndex;
   document.getElementById('edit-c-modal').style.display='flex';
@@ -1249,11 +1259,12 @@ async function saveEditCoaching(){
   const observer=document.getElementById('ec-observer').value.trim();
   const status=document.getElementById('ec-status').value;
   if(!date||!slot||!clientName){showMsg('edit-c-msg','err','Date, slot and client name required.');return;}
+  const ev=document.getElementById('ec-min').value.trim(),emin=ev?pMin(ev):'';if(ev&&!(emin>=10&&emin<=480)){showMsg('edit-c-msg','err','Please enter the length in minutes, for example 60.');return;}
   const btn=document.getElementById('ec-save-btn');
   btn.disabled=true;btn.textContent='Saving...';
   const orig=coachingSessions.find(s=>s.rowIndex===rowIndex); // keep the original coach when an admin edits
   const row=[date,slot,orig?orig.coach:currentMember,clientName,clientPhone,clientEmail,observer,status];
-  await apiCall('action=edit&sheet=coaching&row='+rowIndex+'&data='+encodeURIComponent(JSON.stringify(row)));
+  await apiCall('action=edit&sheet=coaching&row='+rowIndex+'&minutes='+emin+'&paid='+encodeURIComponent(document.getElementById('ec-paid').value)+'&data='+encodeURIComponent(JSON.stringify(row)));
   await loadAll();
   document.getElementById('edit-c-modal').style.display='none';
   btn.disabled=false;btn.textContent='Save changes';
@@ -1277,42 +1288,6 @@ function switchLogTab(t){
   document.getElementById('log-c-bulk').style.display=t==='bulk'?'block':'none';
 }
 
-// BULK ADD
-async function submitBulk(){
-  const count=parseInt(document.getElementById('bulk-count').value);
-  const from=document.getElementById('bulk-from').value;
-  const to=document.getElementById('bulk-to').value;
-  const client=document.getElementById('bulk-client').value.trim()||'Various clients';
-  if(!count||count<1){showMsg('bulk-msg','err','Enter a valid number of sessions.');return;}
-  if(!from||!to){showMsg('bulk-msg','err','Select a date range.');return;}
-  if(new Date(from)>new Date(to)){showMsg('bulk-msg','err','From date must be before to date.');return;}
-  const btn=document.getElementById('bulk-submit-btn');
-  btn.disabled=true;btn.textContent='Adding '+count+' sessions...';
-  showMsg('bulk-msg','info','Saving to sheet — this may take a moment...');
-  // Spread sessions evenly across the date range
-  const fromD=new Date(from);
-  const toD=new Date(to);
-  const totalDays=Math.max(1,Math.round((toD-fromD)/(1000*60*60*24)));
-  const step=totalDays/count;
-  let added=0,dup=0,lockedAt=null;
-  for(let i=0;i<count;i++){
-    const d=new Date(fromD);
-    d.setDate(fromD.getDate()+Math.round(i*step));
-    const dateStr=d.toISOString().split('T')[0];
-    const row=[dateStr,'4:00–5:00 PM',currentMember,client,'','','','Complete',new Date().toISOString()];
-    const res=await apiCallWithResponse('action=add&sheet=coaching&row='+encodeURIComponent(JSON.stringify(row)));
-    if(res&&res.status==='locked'){lockedAt=res.at;break;}
-    if(res&&res.status==='ok')added++;else if(res&&res.status==='duplicate')dup++;
-  }
-  await loadAll();
-  btn.disabled=false;btn.textContent='Add sessions';
-  if(lockedAt){showMsg('bulk-msg','err',added+' sessions added. Stopped at session '+lockedAt+': submit your milestone and wait for approval before adding more.');return;}
-  showMsg('bulk-msg','ok',added+' sessions added successfully! ✓'+(dup?' ('+dup+' skipped, already logged on the same date)':''));
-  document.getElementById('bulk-count').value='';
-  document.getElementById('bulk-from').value='';
-  document.getElementById('bulk-to').value='';
-  btn.disabled=false;btn.textContent='Add sessions';
-}
 function switchSessTab(t){
   document.getElementById('sess-tab-p').classList.toggle('active',t==='p');
   document.getElementById('sess-tab-c').classList.toggle('active',t==='c');
@@ -2252,6 +2227,111 @@ async function bulkGo(){
   if(!r||r.status!=='ok'){b.disabled=false;b.textContent='Try again';admMsg((r&&r.message)||'Could not add them. Try again.',true);return;}
   const no=r.results.filter(x=>x.result!=='added');document.getElementById('bk-text').value='';await adminLoad();loadAll();
   document.getElementById('bk-out').innerHTML=`<div style="font-size:14px;color:#1A7F4B;font-weight:600">${r.added} added.${no.length?` <span style="color:#B45309">Left out: ${no.map(x=>esc(x.email)).join(', ')}</span>`:''}</div><div style="font-size:13px;color:var(--text2);margin:8px 0">The tracker doesn’t email them. Send them this message:</div><textarea id="bk-msg" class="adm-in" readonly style="height:150px">Hi, you’ve been added to the coaching tracker. To get in:\n1. Open ${location.origin+location.pathname}\n2. Type this email address and press “Forgot password, or no password yet?”\n3. Type the code you get by email and choose your password.\n4. Open Availability and tick the times you can practise, then Save.</textarea><button class="switch-btn" style="margin-top:6px" onclick="navigator.clipboard.writeText(document.getElementById('bk-msg').value).then(()=>this.textContent='Copied')">Copy message</button>`;
+}
+</script>
+
+<script>
+// ─── PAST SESSIONS: read the template in the browser, check it, then add ───
+let PAST=[],PAST_BATCH='';
+const MON=['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];
+const iso=(y,m,d)=>{y=+y;m=+m;d=+d;if(y<100)y+=2000;const t=new Date(Date.UTC(y,m-1,d));return t.getUTCFullYear()===y&&t.getUTCMonth()===m-1&&t.getUTCDate()===d?t.toISOString().slice(0,10):'';};
+function digits(t){return String(t==null?'':t).replace(/[٠-٩]/g,c=>'٠١٢٣٤٥٦٧٨٩'.indexOf(c));}
+function pDate(v,monthFirst,shift){
+  const t=digits(v).trim();if(!t)return'';
+  if(/^\d{5}(\.\d+)?$/.test(t))return new Date(Date.UTC(1899,11,30)+(Math.floor(+t)+(shift||0))*864e5).toISOString().slice(0,10); // how Excel keeps dates
+  let m=t.match(/^(\d{4})[-\/.](\d{1,2})[-\/.](\d{1,2})/);if(m)return iso(m[1],m[2],m[3]);
+  m=t.match(/^(\d{1,2})[-\/. ](\d{1,2})[-\/. ](\d{2,4})\b/);if(m)return monthFirst?iso(m[3],m[1],m[2]):iso(m[3],m[2],m[1]);
+  m=t.match(/^(?:[A-Za-z]{3,9},? )?(\d{1,2})(?:st|nd|rd|th)?[-\/ ]+([A-Za-z]{3,9})\.?,?[-\/ ]+(\d{2,4})/);if(m)return iso(m[3],MON.indexOf(m[2].slice(0,3).toLowerCase())+1,m[1]);
+  m=t.match(/^(?:[A-Za-z]{3,9},? )?([A-Za-z]{3,9})\.? +(\d{1,2})(?:st|nd|rd|th)?,? +(\d{2,4})/);if(m)return iso(m[3],MON.indexOf(m[1].slice(0,3).toLowerCase())+1,m[2]);
+  return'';
+}
+function pTime(v){
+  const t=digits(v).trim();let h,m;if(!t)return'';
+  if(/^\d*\.\d+$/.test(t)){const x=Math.round((+t%1)*1440)%1440;h=Math.floor(x/60);m=x%60;}
+  else{const k=t.match(/^(\d{1,2})(?:[:.](\d{2}))?(?::\d{2})?\s*(am|pm|a\.m\.|p\.m\.)?/i);if(!k)return'';h=+k[1];m=+(k[2]||0);if(k[3]){h=h%12+(/^p/i.test(k[3])?12:0);}else if(!k[2])return'';if(h>23||m>59)return'';}
+  return(h%12||12)+':'+String(m).padStart(2,'0')+' '+(h<12?'AM':'PM');
+}
+function pMin(v){const t=digits(v).trim().toLowerCase();if(!t)return 0;if(/^0?\.\d+$/.test(t))return Math.round(+t*1440);let m=t.match(/^(\d+):(\d{2})(?::00)?$/);if(m)return +m[1]*60+ +m[2];m=t.match(/^(\d+(?:\.\d+)?)\s*(h|hr|hrs|hour|hours)\b/);if(m)return Math.round(m[1]*60);m=t.match(/^(\d+(?:\.\d+)?)\s*(m|min|mins|minutes)?$/);return m?Math.round(+m[1]):0;}
+function pPaid(v){const t=String(v||'').trim().toLowerCase().replace(/[-_]/g,' ');return/^(pro ?bono|free|unpaid|no|volunteer|مجان|تطوع|غير مدفوع)/.test(t)?'Pro bono':/^(paid|yes|مدفوع)/.test(t)?'Paid':'';}
+// The columns are found by their headings, so their order doesn't matter.
+function pCols(row){
+  const k=row.map(x=>String(x||'').toLowerCase()),f=re=>k.findIndex(x=>re.test(x)),c={date:f(/^\s*(session )?date|تاريخ/),client:f(/client.*name|^\s*client\s*\*?$|^\s*name|اسم/),contact:f(/email.*phone|contact/),email:f(/^(?!.*phone).*e-?mail/),phone:f(/^(?!.*mail).*(phone|whatsapp|mobile)/),min:f(/length|minute|duration|مدة/),paid:f(/paid|pro.?bono|مدفوع/),type:f(/individual|^\s*type/),size:f(/size|number in group/),time:f(/time/),notes:f(/note/)};
+  return c.date>=0&&c.client>=0?c:null;
+}
+function pastRows(table,shift){
+  let at=-1,c=null;for(let i=0;i<Math.min(table.length,15)&&!c;i++){c=pCols(table[i]);at=i;}
+  if(!c){c={date:0,client:1,contact:2,email:-1,phone:-1,min:3,paid:4,type:5,size:6,time:7,notes:8};at=-1;} // pasted without the headings: the template's order
+  const g=(r,k)=>c[k]>=0?String(r[c[k]]==null?'':r[c[k]]).trim():'',rows=table.slice(at+1).filter(r=>r.some(x=>String(x==null?'':x).trim())&&!/^example/i.test(g(r,'client')));
+  // 3/25/2026 can only be month first. If one date shows that and none shows the opposite, all are read that way.
+  let mf=0,df=0;rows.forEach(r=>{const m=digits(g(r,'date')).match(/^(\d{1,2})[-\/.](\d{1,2})[-\/.]\d{2,4}/);if(m){if(+m[2]>12)mf++;if(+m[1]>12)df++;}});
+  const monthFirst=mf>0&&df===0,today=dubaiToday(),key=(d,n)=>d+'|'+n.toLowerCase().replace(/\s+/g,' '),have={},seen={};
+  coachingSessions.forEach(s=>{if(s.coach===currentMember)have[key(s.date,String(s.clientName||''))]=1;});
+  return rows.map(r=>{
+    const contact=digits(g(r,'contact')||g(r,'email')||g(r,'phone')),mail=(contact.match(/[^\s,;]+@[^\s,;]+\.[^\s,;]+/)||[''])[0],ph=mail?'':contact.replace(/[\s().\-]/g,'').replace(/^00/,'+');
+    const phone=/^05\d{8}$/.test(ph)?'+971'+ph.slice(1):/^5\d{8}$/.test(ph)?'+971'+ph:/^[1-9]\d{9,14}$/.test(ph)?'+'+ph:/^\+[1-9]\d{7,14}$/.test(ph)?ph:'';
+    const grp=/^(group|team|جماع)/i.test(g(r,'type')),x={raw:g(r,'date'),date:pDate(g(r,'date'),monthFirst,shift),client:g(r,'client').replace(/\s+/g,' '),email:mail,phone,minutes:pMin(g(r,'min')),paid:pPaid(g(r,'paid')),type:grp?'Group':'Individual',size:parseInt(digits(g(r,'size')))||0,time:pTime(g(r,'time')),notes:g(r,'notes').slice(0,500)};
+    const k=key(x.date,x.client);
+    x.bad=!x.date?(x.raw?'Date not clear':'Date missing'):x.date>today?'Date is in the future':x.date<'2000-01-01'?'Date not clear':!x.client?'Client name missing':!mail&&!phone?(contact?'Check the email or phone':'Email or phone missing'):!x.minutes?'Length missing':x.minutes<10?'Length is in minutes':x.minutes>480?'Length is too long':!x.paid?'Paid or pro bono?':grp&&!(x.size>=2&&x.size<=100)?'Group size missing':have[k]?'Already logged':seen[k]?'Same client and day twice':'';
+    if(!x.bad)seen[k]=1;return x;});
+}
+async function unzip(buf){ // an .xlsx file is a zip of small XML files
+  const d=new DataView(buf),u=new Uint8Array(buf),T=new TextDecoder(),out={};let e=buf.byteLength-22;while(e>=0&&d.getUint32(e,true)!==0x06054b50)e--;if(e<0)throw Error('zip');
+  let p=d.getUint32(e+16,true);const n=d.getUint16(e+10,true);
+  for(let i=0;i<n;i++){const m=d.getUint16(p+10,true),cs=d.getUint32(p+20,true),us=d.getUint32(p+24,true),nl=d.getUint16(p+28,true),xl=d.getUint16(p+30,true),cl=d.getUint16(p+32,true),o=d.getUint32(p+42,true),name=T.decode(u.subarray(p+46,p+46+nl));p+=46+nl+xl+cl;
+    if(!/^xl\/(workbook\.xml|sharedStrings\.xml|_rels\/workbook\.xml\.rels|worksheets\/[^\/]+\.xml)$/.test(name))continue;if(us>3e7)throw Error('big');
+    const s=o+30+d.getUint16(o+26,true)+d.getUint16(o+28,true),b=u.subarray(s,s+cs);out[name]=m===0?T.decode(b):await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text();}
+  return out;
+}
+async function readXlsx(buf){
+  const z=await unzip(buf),X=t=>new DOMParser().parseFromString(t||'<x/>','application/xml'),tx=n=>[...n.getElementsByTagName('t')].filter(t=>t.parentNode.nodeName!=='rPh').map(t=>t.textContent).join('');
+  const ss=[...X(z['xl/sharedStrings.xml']).getElementsByTagName('si')].map(tx),wb=X(z['xl/workbook.xml']),pr=wb.getElementsByTagName('workbookPr')[0],shift=pr&&/^(1|true)$/.test(pr.getAttribute('date1904')||'')?1462:0,rel={};
+  [...X(z['xl/_rels/workbook.xml.rels']).getElementsByTagName('Relationship')].forEach(r=>{rel[r.getAttribute('Id')]=r.getAttribute('Target').replace(/^\/?(xl\/)?/,'xl/');});
+  let first=null;
+  for(const s of wb.getElementsByTagName('sheet')){const t=z[rel[s.getAttribute('r:id')]];if(!t)continue;
+    const rows=[...X(t).getElementsByTagName('row')].map(r=>{const o=[];[...r.getElementsByTagName('c')].forEach((c,i)=>{const L=(c.getAttribute('r')||'').replace(/\d/g,''),ix=L?[...L].reduce((a,ch)=>a*26+ch.charCodeAt(0)-64,0)-1:i,ty=c.getAttribute('t'),v=c.getElementsByTagName('v')[0];if(ix<60)o[ix]=ty==='inlineStr'?tx(c):v?(ty==='s'?ss[+v.textContent]:v.textContent):'';});return Array.from(o,x=>x==null?'':x);});
+    if(rows.slice(0,15).some(r=>pCols(r)))return{rows,shift};if(!first)first={rows,shift};}
+  return first||{rows:[],shift:0};
+}
+function readText(t){
+  const L=t.replace(/^\ufeff/,'').split(/\r?\n/).filter(x=>x.trim());if(!L.length)return[];const sep=L[0].includes('\t')?'\t':(L[0].match(/;/g)||[]).length>(L[0].match(/,/g)||[]).length?';':',';
+  return L.map(l=>{const o=[];let c='',q=false;for(let i=0;i<l.length;i++){const ch=l[i];if(q){if(ch==='"'){if(l[i+1]==='"'){c+='"';i++;}else q=false;}else c+=ch;}else if(ch==='"'&&!c)q=true;else if(ch===sep){o.push(c);c='';}else c+=ch;}o.push(c);return o;});
+}
+function pastShow(table,shift){
+  PAST=pastRows(table,shift||0);const ok=PAST.filter(x=>!x.bad),bad=PAST.length-ok.length,min=ok.reduce((a,x)=>a+x.minutes,0),el=document.getElementById('past-out');
+  if(!PAST.length){el.innerHTML='<div class="msg msg-err">No sessions found. Write one session per row, under the headings of the template.</div>';return;}
+  const sorted=PAST.map((x,i)=>[x,i]).sort((a,b)=>(a[0].bad?0:1)-(b[0].bad?0:1)||a[1]-b[1]).map(a=>a[0]),over=ok.length>300;
+  el.innerHTML=`<div style="font-weight:600;font-size:15px;margin:4px 0">${ok.length} session${ok.length===1?'':'s'} ready · ${hrs(min)}</div>${bad?`<div style="font-size:13px;color:#B45309;margin-bottom:6px">${bad} row${bad>1?'s need':' needs'} a fix. They’re at the top. Fix them in your file and choose it again, or add the ready ones now.</div>`:''}
+    <div style="overflow:auto;max-height:340px;border:1px solid var(--border2);border-radius:10px"><table class="av-t" style="font-size:13px;min-width:560px"><tr><th style="padding-left:8px">Check</th><th style="text-align:left">Date</th><th style="text-align:left">Client</th><th style="text-align:left">Contact</th><th>Minutes</th><th></th></tr>${sorted.map(x=>`<tr><td style="padding-left:8px;min-width:78px;color:${x.bad?'#B45309':'#1A7F4B'}">${x.bad||'Ready'}</td><td style="white-space:nowrap;text-align:left">${x.date?fmtDate(x.date):esc(x.raw)||'—'}</td><td style="text-align:left">${esc(x.client)||'—'}${x.type==='Group'?` <span style="color:var(--text2)">(group of ${x.size||'?'})</span>`:''}</td><td style="text-align:left">${esc(x.email||x.phone)||'—'}</td><td>${x.minutes||'—'}</td><td style="white-space:nowrap">${x.paid||'—'}</td></tr>`).join('')}</table></div>
+    ${over?'<div style="font-size:13px;color:#B45309;margin-top:8px">Up to 300 sessions at a time. Please split the file.</div>':''}<button class="submit-btn" id="past-go" style="margin-top:12px" ${ok.length&&!over?'':'disabled'} onclick="pastGo()">Add ${ok.length} session${ok.length===1?'':'s'}</button>`;
+}
+function hrs(m){const h=m/60;return(Number.isInteger(h)?h:h.toFixed(1))+' hour'+(h===1?'':'s');}
+async function pastFile(inp){
+  const f=inp.files[0],el=document.getElementById('past-out');if(!f)return;document.getElementById('past-text').value='';el.innerHTML='<div class="empty-state">Reading the file...</div>';
+  try{
+    if(f.size>5e6)throw Error('size');
+    if(/\.(csv|txt|tsv)$/i.test(f.name))pastShow(readText(await f.text()));
+    else if(/\.xlsx$/i.test(f.name)){const r=await readXlsx(await f.arrayBuffer());pastShow(r.rows,r.shift);}
+    else throw Error('type');
+  }catch(e){el.innerHTML='<div class="msg msg-err">Could not read this file. Please save it as Excel (.xlsx) or CSV and choose it again, or paste the rows below.</div>';}
+  inp.value='';
+}
+async function pastGo(){
+  const list=PAST.filter(x=>!x.bad),b=document.getElementById('past-go');if(!list.length)return;b.disabled=true;b.textContent='Adding...';
+  const r=await apiPost({action:'importsessions',list:JSON.stringify(list.map(({date,client,email,phone,minutes,paid,type,size,time,notes})=>({date,client,email,phone,minutes,paid,type,size,time,notes})))});
+  if(!r||r.status!=='ok'){b.disabled=false;b.textContent='Try again';showMsg('bulk-msg','err',(r&&r.message)||'Could not add them. Please check Sessions before you try again.');return;}
+  PAST_BATCH=r.batch;document.getElementById('past-text').value='';await loadAll();
+  const left=r.results.filter(x=>x!=='added').length;
+  document.getElementById('past-out').innerHTML=`<div class="msg msg-ok" style="display:block">${r.added} session${r.added===1?'':'s'} added.${left?` ${left} left out.`:''}</div>${r.reviewAt?`<div style="font-size:14px;line-height:1.6;margin:10px 0;padding:12px;border-radius:10px;background:var(--amber-bg);color:var(--amber)"><b>Your review at session ${r.reviewAt} is due.</b> Open Journey and send it. You can log new sessions once it’s approved.</div>`:''}<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="switch-btn" onclick="switchNav('sessions');switchSessTab('c')">See my sessions</button>${r.added?'<button class="switch-btn" style="color:#B91C1C" onclick="pastUndo(this)">Undo this upload</button>':''}</div>`;
+}
+async function pastUndo(b){
+  if(b.dataset.sure!=='1'){b.dataset.sure='1';b.textContent='Sure? Remove them all';return;}
+  b.disabled=true;const r=await apiPost({action:'undoimport',batch:PAST_BATCH});
+  if(!r||r.status!=='ok'){b.disabled=false;showMsg('bulk-msg','err','Could not undo it. Please try again.');return;}
+  await loadAll();document.getElementById('past-out').innerHTML=`<div class="msg msg-ok" style="display:block">Removed ${r.removed} sessions.</div>`;
+}
+function hoursLine(list){
+  const d=list.filter(s=>s.status==='Complete');if(!d.length)return'';const sum=p=>d.filter(s=>s.paid===p).reduce((a,s)=>a+s.minutes,0),all=d.reduce((a,s)=>a+s.minutes,0),no=d.filter(s=>!s.minutes||!s.paid).length;
+  return`<div class="as-card" style="font-size:14px;line-height:1.7"><b>${d.length} completed session${d.length===1?'':'s'} · ${hrs(all)}</b><br><span style="color:var(--text2)">Paid: ${hrs(sum('Paid'))} · Pro bono: ${hrs(sum('Pro bono'))}</span>${no?`<br><span style="color:#B45309">${no} without a length or paid/pro bono. Press Edit to add it.</span>`:''}</div>`;
 }
 </script>
 
