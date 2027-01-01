@@ -177,15 +177,16 @@ select:focus,input:focus{outline:none;border-color:var(--accent);}
 <div id="select-screen" class="select-screen">
   <div class="select-logo">ADHD Coach <span>Journey</span></div>
   <div class="select-sub" id="login-sub">Sign in with your email 👇</div>
-  <div id="login-box" style="width:100%;max-width:340px;display:flex;flex-direction:column;gap:10px;margin-top:8px">
-    <input id="login-email" type="email" autocomplete="email" placeholder="Your email" style="padding:12px 14px;border:1px solid var(--border2);border-radius:10px;font-size:16px">
-    <button id="login-send" onclick="requestCode()" style="padding:12px;border:none;border-radius:10px;background:var(--accent);color:#fff;font-size:16px;font-weight:600;cursor:pointer">Email me a code</button>
-    <input id="login-code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="6-digit code" style="display:none;padding:12px 14px;border:1px solid var(--border2);border-radius:10px;font-size:20px;letter-spacing:6px;text-align:center">
-    <button id="login-verify" onclick="verifyCode()" style="display:none;padding:12px;border:none;border-radius:10px;background:var(--accent);color:#fff;font-size:16px;font-weight:600;cursor:pointer">Sign in</button>
-    <button id="login-back" onclick="resetLogin()" style="display:none;background:none;border:none;color:var(--text3);font-size:13px;cursor:pointer">Use a different email</button>
-    <div id="login-msg" style="font-size:13px;color:var(--text2);text-align:center;min-height:18px"></div>
-    <button id="login-join" onclick="openSignup()" style="background:none;border:none;color:var(--accent);font-size:14px;font-weight:600;cursor:pointer;padding:8px">New here? Sign up</button>
-  </div>
+  <form id="login-box" onsubmit="loginGo(event)" style="width:100%;max-width:340px;display:flex;flex-direction:column;gap:10px;margin-top:8px">
+    <input id="login-email" name="email" type="email" autocomplete="username" placeholder="Your email" class="lg-i">
+    <input id="login-code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="6-digit code from the email" class="lg-i" style="display:none">
+    <div style="position:relative"><input id="login-pass" name="password" type="password" autocomplete="current-password" placeholder="Password" maxlength="100" class="lg-i" style="padding-right:64px!important"><button type="button" class="lg-eye" onclick="pwEye(this,'login-pass')">Show</button></div>
+    <button id="login-send" type="submit" style="padding:12px;border:none;border-radius:10px;background:var(--accent);color:#fff;font-size:16px;font-weight:600;cursor:pointer">Sign in</button>
+    <div id="login-msg" role="alert" style="font-size:13px;color:var(--text2);text-align:center;min-height:18px"></div>
+    <button id="login-forgot" type="button" onclick="forgot()" style="background:none;border:none;color:var(--text2);font-size:14px;cursor:pointer;padding:6px">Forgot password, or no password yet?</button>
+    <button id="login-join" type="button" onclick="openSignup()" style="background:none;border:none;color:var(--accent);font-size:14px;font-weight:600;cursor:pointer;padding:6px">New here? Sign up</button>
+  </form>
+  <style>.lg-i{width:100%!important;box-sizing:border-box;padding:12px 14px!important;border:1px solid var(--border2)!important;border-radius:10px!important;font-size:16px!important;background:var(--surface);color:var(--text)}.lg-eye{position:absolute;right:6px;top:50%;transform:translateY(-50%);background:none;border:none;color:var(--accent);font-size:13px;font-weight:600;padding:8px;cursor:pointer}</style>
   <div class="member-select-grid" id="member-select-grid" style="display:none"></div>
 </div>
 
@@ -955,7 +956,7 @@ function renderSessions(){
       </div>
       <div class="session-badges">
         ${everyone?`<span class="srb srb-coach">${esc(nm(s.coach))||'—'}</span>`:''}<span class="srb srb-client">${esc(s.clientName)||'—'}</span>
-        ${s.clientPhone?`<span class="srb" style="background:var(--surface2);color:var(--text2)">${s.clientPhone}</span>`:''}
+        ${s.clientPhone?`<span class="srb" style="background:var(--surface2);color:var(--text2)">${esc(s.clientPhone)}</span>`:''}
         ${s.observer?`<span class="srb srb-obs">👁 ${esc(nm(s.observer))}</span>`:''}
       </div>
       <div class="session-actions">
@@ -1131,6 +1132,7 @@ async function submitPractice(){
   const row=[date,slot,coach,client,obs,sessionNum,transcript,'Booked','',new Date().toISOString()];
   const result=await apiCallWithResponse('action=add&sheet=practice&row='+encodeURIComponent(JSON.stringify(row)));
   await loadAll();
+  if(result&&result.status==='forbidden'){showMsg('p-msg','err','You can only book sessions that you take part in.');btn.disabled=false;btn.textContent='Book session';return;}
   if(result&&result.status==='duplicate'){showMsg('p-msg','err','This session already exists (same date, slot and coach).');btn.disabled=false;btn.textContent='Book session';return;}
   showMsg('p-msg','ok','Session booked! ✓');
   setPerson('pf-client','');
@@ -1513,39 +1515,67 @@ function buildForms(){
 }
 
 // LOGIN
+// The password is turned into a long key here, in the browser. The password itself is never sent.
+async function pwKey(email,pass){
+  const te=new TextEncoder(),k=await crypto.subtle.importKey('raw',te.encode(pass.normalize('NFKC')),'PBKDF2',false,['deriveBits']);
+  const bits=await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt:te.encode('adhd-coach-tracker|'+email.trim().toLowerCase()),iterations:310000},k,256);
+  return [...new Uint8Array(bits)].map(b=>b.toString(16).padStart(2,'0')).join('');
+}
+function pwEye(b,id){const i=document.getElementById(id),s=i.type==='password';i.type=s?'text':'password';b.textContent=s?'Hide':'Show';}
+async function pubPost(f){try{return await fetch(API,{method:'POST',body:new URLSearchParams(f)}).then(x=>x.json());}catch(e){return null;}}
 function loginMsg(t,err){const el=document.getElementById('login-msg');el.textContent=t;el.style.color=err?'#B91C1C':'var(--text2)';}
+let LOGIN_RESET=false;
 function resetLogin(){
-  ['login-code','login-verify','login-back'].forEach(id=>document.getElementById(id).style.display='none');
-  ['login-email','login-send'].forEach(id=>document.getElementById(id).style.display='');
-  document.getElementById('login-code').value='';loginMsg('');
+  LOGIN_RESET=false;document.getElementById('login-code').style.display='none';document.getElementById('login-code').value='';
+  const p=document.getElementById('login-pass');p.value='';p.placeholder='Password';p.autocomplete='current-password';
+  document.getElementById('login-sub').textContent='Sign in with your email 👇';
+  document.getElementById('login-send').textContent='Sign in';document.getElementById('login-forgot').textContent='Forgot password, or no password yet?';loginMsg('');
 }
-async function requestCode(){
+async function forgot(){
+  if(LOGIN_RESET){resetLogin();return;}
   const email=document.getElementById('login-email').value.trim();
-  if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)){loginMsg('Please enter a valid email.',true);return;}
-  const btn=document.getElementById('login-send');btn.disabled=true;btn.textContent='Sending...';
-  let rq=null;try{rq=await fetch(API+'?action=requestcode&email='+encodeURIComponent(email)).then(x=>x.json());}catch(e){}
-  btn.disabled=false;btn.textContent='Email me a code';
-  if(rq&&rq.status==='wait'){loginMsg('You asked for several codes. Use the latest one, or try again in an hour.',true);return;}
-  if(rq&&rq.status==='nomail'){loginMsg('The tracker has sent all its emails for today. Please try again tomorrow.',true);return;}
-  ['login-email','login-send'].forEach(id=>document.getElementById(id).style.display='none');
-  ['login-code','login-verify','login-back'].forEach(id=>document.getElementById(id).style.display='');
-  loginMsg('If '+email+' is registered and approved, a code is on its way. Check spam too.');
-  document.getElementById('login-code').focus();
-}
-async function verifyCode(){
-  const email=document.getElementById('login-email').value.trim();
-  const code=document.getElementById('login-code').value.trim();
-  if(!/^\d{6}$/.test(code)){loginMsg('The code has 6 digits.',true);return;}
-  const btn=document.getElementById('login-verify');btn.disabled=true;btn.textContent='Checking...';
-  let r=null;
-  try{r=await fetch(API+'?action=verifycode&email='+encodeURIComponent(email)+'&code='+encodeURIComponent(code)).then(x=>x.json());}catch(e){}
-  btn.disabled=false;btn.textContent='Sign in';
+  if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)){loginMsg('Type your email first, then press this again.',true);return;}
+  const btn=document.getElementById('login-forgot');btn.disabled=true;loginMsg('Sending you a code...');
+  const r=await pubPost({action:'requestcode',email});btn.disabled=false;
   if(!r){loginMsg('Connection problem. Please try again.',true);return;}
-  if(r.status==='expired'){loginMsg('This code expired. Use a different email or request a new one.',true);return;}
-  if(r.status!=='ok'){loginMsg('That code is not right. Please try again.',true);return;}
-  TOKEN=r.token;try{localStorage.setItem(TOKEN_KEY,TOKEN);}catch(e){}
-  resetLogin();
-  IS_ADMIN=!!r.admin;MY_DISPLAY=r.display||'';selectMember(r.name,r.role);showAdminBtn();
+  if(r.status==='wait'){loginMsg('You asked for several codes. Use the latest one, or try again in an hour.',true);return;}
+  if(r.status==='nomail'){loginMsg('The tracker has sent all its emails for today. Please try again tomorrow.',true);return;}
+  LOGIN_RESET=true;document.getElementById('login-code').style.display='';
+  const p=document.getElementById('login-pass');p.value='';p.placeholder='Choose a new password (8 or more characters)';p.autocomplete='new-password';
+  document.getElementById('login-sub').textContent='Choose your password';
+  document.getElementById('login-send').textContent='Save and sign in';document.getElementById('login-forgot').textContent='Back to sign in';
+  loginMsg('If '+email+' is registered, a code is on its way. Check spam too.');document.getElementById('login-code').focus();
+}
+async function loginGo(ev){
+  ev.preventDefault();
+  const email=document.getElementById('login-email').value.trim(),pass=document.getElementById('login-pass').value,code=document.getElementById('login-code').value.trim(),reset=LOGIN_RESET;
+  if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)){loginMsg('Please enter a valid email.',true);return;}
+  if(reset&&!/^\d{6}$/.test(code)){loginMsg('The code has 6 digits.',true);return;}
+  if(reset&&pass.length<8){loginMsg('The password needs at least 8 characters.',true);return;}
+  if(!pass){loginMsg('Please type your password. If you don’t have one yet, press the line below.',true);return;}
+  const btn=document.getElementById('login-send');btn.disabled=true;loginMsg(reset?'Saving...':'Signing you in...');
+  const k=await pwKey(email,pass),r=await pubPost(reset?{action:'resetpassword',email,code,k}:{action:'login',email,k});btn.disabled=false;
+  if(!r){loginMsg('Connection problem. Please try again.',true);return;}
+  if(r.status==='nopass'){await forgot();if(LOGIN_RESET)loginMsg('You don’t have a password yet. We emailed you a code: type it above and choose your password.');return;}
+  if(r.status==='wait'){loginMsg('Too many tries. Please wait 15 minutes, or set a new password below.',true);return;}
+  if(r.status==='expired'){loginMsg('This code expired. Press Back to sign in and ask for a new one.',true);return;}
+  if(r.status!=='ok'){loginMsg(r.message||(reset?'That code is not right. Please try again.':'Email or password is not right.'),true);return;}
+  enter(r);
+}
+function enter(r){
+  if(r.token){TOKEN=r.token;try{localStorage.setItem(TOKEN_KEY,TOKEN);}catch(e){}}
+  resetLogin();IS_ADMIN=!!r.admin;MY_DISPLAY=r.display||'';selectMember(r.name,r.role);showAdminBtn();
+  if(r.hasPassword===false)askPassword(r);
+}
+// People who signed in with a code before choose a password once, with no email needed.
+function askPassword(r){document.getElementById('pw-email').value=r.email||'';document.getElementById('pw-panel').style.display='flex';}
+async function savePassword(ev){
+  ev.preventDefault();const el=document.getElementById('pw-msg'),pass=document.getElementById('pw-new').value,email=document.getElementById('pw-email').value.trim();
+  if(pass.length<8){el.textContent='The password needs at least 8 characters.';return;}
+  const b=document.getElementById('pw-save');b.disabled=true;el.textContent='';
+  const r=await apiPost({action:'setpassword',email,k:await pwKey(email,pass)});b.disabled=false;
+  if(!r||r.status!=='ok'){el.textContent=(r&&r.message)||'Could not save. Please try again.';return;}
+  document.getElementById('pw-panel').style.display='none';document.getElementById('pw-new').value='';
 }
 async function signOut(tellServer){
   if(tellServer&&TOKEN){try{await fetch(API+'?action=logout'+tok());}catch(e){}}
@@ -1557,14 +1587,23 @@ async function startApp(){
   loginMsg('Signing you in...');
   let r=null;
   try{r=await fetch(API+'?action=whoami'+tok()).then(x=>x.json());}catch(e){}
-  if(r&&r.status==='ok'){loginMsg('');IS_ADMIN=!!r.admin;MY_DISPLAY=r.display||'';selectMember(r.name,r.role);showAdminBtn();}
+  if(r&&r.status==='ok'){enter(r);}
   else if(r&&r.status==='unauthorized'){loginMsg('');signOut();}
   else loginMsg('Connection problem. Refresh to try again.',true);
 }
-document.getElementById('login-email').addEventListener('keydown',e=>{if(e.key==='Enter')requestCode();});
-document.getElementById('login-code').addEventListener('keydown',e=>{if(e.key==='Enter')verifyCode();});
 startApp();
 </script>
+<div id="pw-panel" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:220;align-items:center;justify-content:center;padding:16px">
+  <form onsubmit="savePassword(event)" style="background:var(--bg,#fff);border-radius:16px;padding:20px;width:100%;max-width:380px;display:flex;flex-direction:column;gap:10px">
+    <div style="font-size:18px;font-weight:700">Choose your password</div>
+    <div style="font-size:14px;color:var(--text2)">From now on you sign in with your email and a password. No more codes.</div>
+    <input id="pw-email" type="email" autocomplete="username" readonly aria-label="Your email" class="lg-i" style="opacity:.7">
+    <div style="position:relative"><input id="pw-new" type="password" autocomplete="new-password" maxlength="100" placeholder="8 or more characters" class="lg-i" style="padding-right:64px!important"><button type="button" class="lg-eye" onclick="pwEye(this,'pw-new')">Show</button></div>
+    <div id="pw-msg" role="alert" style="font-size:13px;color:#B91C1C;min-height:18px"></div>
+    <button id="pw-save" type="submit" style="padding:12px;border:none;border-radius:10px;background:var(--accent);color:#fff;font-size:16px;font-weight:600;cursor:pointer">Save password</button>
+    <button type="button" onclick="document.getElementById('pw-panel').style.display='none'" style="background:none;border:none;color:var(--text2);font-size:14px;padding:6px;cursor:pointer">Later</button>
+  </form>
+</div>
 <div id="admin-panel" style="display:none;position:fixed;inset:0;background:var(--bg,#fff);z-index:200;overflow:auto">
   <div style="max-width:720px;margin:0 auto;padding:16px">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
@@ -1596,7 +1635,7 @@ startApp();
     </div>
     <div style="border:1px solid var(--border2);border-radius:12px;padding:12px;margin-bottom:16px">
       <div style="font-weight:600;margin-bottom:4px">Weekly scheduler</div>
-      <div style="font-size:13px;color:var(--text2);margin-bottom:8px">Runs by itself every Thursday at 8 PM for the next Saturday–Friday. You can preview it any time, or run it now.</div>
+      <div style="font-size:13px;color:var(--text2);margin-bottom:8px">Runs by itself every Thursday at 8 PM for the next Saturday–Friday. Up to two sessions an hour, and nobody gets the same role twice in a row. You can preview it any time, or run it now.</div>
       <div style="display:flex;gap:8px;flex-wrap:wrap">
         <button class="switch-btn" onclick="schedPreview()">Preview next week</button>
         <button class="switch-btn" id="sched-run" style="display:none;color:#fff;background:var(--accent);border-color:var(--accent)" onclick="schedRun()">Publish and email everyone</button>
@@ -1937,20 +1976,21 @@ async function asReopen(){const a=AS;const r=await admCall('action=reopenassessm
       <div style="font-size:14px;color:var(--text2);margin-bottom:16px">Practise coaching with other coaches, three people per session: a coach, a client and an observer. Fill this in once and the tracker matches you every week.</div>
       <label class="su-l" for="su-name">Full name</label><input id="su-name" class="su-i" autocomplete="name" maxlength="60" placeholder="First and last name">
       <label class="su-l" for="su-email">Email</label><input id="su-email" class="su-i" type="email" autocomplete="email" maxlength="120" placeholder="You will sign in with this email">
+      <label class="su-l" for="su-pass">Choose a password</label><div style="position:relative"><input id="su-pass" class="su-i" type="password" autocomplete="new-password" maxlength="100" placeholder="8 or more characters" style="padding-right:64px!important"><button type="button" class="lg-eye" onclick="pwEye(this,'su-pass')">Show</button></div>
       <label class="su-l" for="su-group">Your group or cohort <span style="font-weight:400;color:var(--text2)">(optional)</span></label><input id="su-group" class="su-i" maxlength="40" placeholder="Example: Cohort 401">
       <input id="su-web" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px">
       <div class="su-l">What would you like to do?</div>
       <label class="su-o"><input type="radio" name="su-goal" value="practice"><span><b>Do my 9 practice sessions</b><br>3 as coach, 3 as client, 3 as observer</span></label>
       <label class="su-o"><input type="radio" name="su-goal" value="help"><span><b>Help other coaches</b><br>I finished my practice and can join as client or observer</span></label>
       <div class="su-l">When are you usually free?</div>
-      <div style="font-size:13px;color:var(--text2);margin-bottom:6px">Abu Dhabi time. Tick every time that suits you. <b>6–7 PM</b> has the most coaches. You can change this any week.</div>
+      <div style="font-size:13px;color:var(--text2);margin-bottom:6px">Abu Dhabi time. The more times you tick, the easier it is to match you and the faster you finish. You can change this any week.</div>
       <div id="su-grid"></div>
       <button id="su-send" onclick="sendSignup()" style="margin-top:16px;width:100%;padding:14px;border:none;border-radius:10px;background:var(--accent);color:#fff;font-size:16px;font-weight:600;cursor:pointer">Sign up</button>
       <div id="su-msg" role="alert" style="font-size:14px;text-align:center;margin-top:10px;min-height:20px;color:#B91C1C"></div>
     </div>
     <div id="su-done" style="display:none;text-align:center;padding:40px 8px">
       <div style="font-size:22px;font-weight:700;margin-bottom:10px">Thank you, we got it</div>
-      <div style="font-size:15px;color:var(--text2);line-height:1.6">Your sign-up needs to be approved first. After that, you can sign in here with <b id="su-done-mail"></b>, and you’ll get an email when you have a session.</div>
+      <div style="font-size:15px;color:var(--text2);line-height:1.6">Your sign-up needs to be approved first. After that, sign in here with <b id="su-done-mail"></b>.</div>
     </div>
   </div>
 </div>
@@ -1971,14 +2011,18 @@ async function sendSignup(){
   document.querySelectorAll('.su-c:checked').forEach(c=>{(av[c.dataset.d]=av[c.dataset.d]||[]).push(c.dataset.s);});
   if(v('su-name').split(/\s+/).length<2){msg('Please enter your first and last name.');return;}
   if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v('su-email'))){msg('Please enter a valid email.');return;}
+  const pass=document.getElementById('su-pass').value;
+  if(pass.length<8){msg('The password needs at least 8 characters.');return;}
   if(!goal){msg('Please choose what you would like to do.');return;}
   if(!Object.keys(av).length){msg('Please tick at least one time.');return;}
   const b=document.getElementById('su-send');b.disabled=true;b.textContent='Sending...';msg('');
   let r=null;
-  try{r=await fetch(API,{method:'POST',body:new URLSearchParams({action:'signup',name:v('su-name'),email:v('su-email'),group:v('su-group'),goal,website:v('su-web'),availability:JSON.stringify(av)})}).then(x=>x.json());}catch(e){}
+  try{r=await fetch(API,{method:'POST',body:new URLSearchParams({action:'signup',k:await pwKey(v('su-email'),pass),name:v('su-name'),email:v('su-email'),group:v('su-group'),goal,website:v('su-web'),availability:JSON.stringify(av)})}).then(x=>x.json());}catch(e){}
   b.disabled=false;b.textContent='Sign up';
   if(!r){msg('Connection problem. Please try again.');return;}
-  if(r.status!=='ok'){msg(r.message||'Could not send. Please try again.');return;}
+  if(r.status==='exists'){msg('This email is already registered. Press Sign in instead at the top.');return;}
+  if(r.status==='ok'&&r.token){document.getElementById('su-pass').value='';closeSignup();enter(r);return;}
+  if(r.status!=='pending'){msg(r.message||'Could not send. Please try again.');return;}
   document.getElementById('su-done-mail').textContent=v('su-email');
   document.getElementById('su-form').style.display='none';document.getElementById('su-done').style.display='';document.getElementById('signup-panel').scrollTop=0;
 }
@@ -1992,9 +2036,10 @@ async function suLoad(){
   SU=r.signups;SU_NO=false;suBadge(SU.length);
   const times=a=>Object.entries(a).map(([d,s])=>d+' '+s.map(x=>x[0]).join(', ')).join(' · ')||'no times';
   const cohorts='<input id="su-cohort" class="adm-in" style="width:190px" list="adm-cohorts" placeholder="Cohort (blank = as typed)">';
-  el.innerHTML=`<div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center"><div style="font-weight:600">Sign-ups waiting (${SU.length})</div><button class="switch-btn" onclick="suCopy(this)">Copy sign-up link</button></div>`+
-    SU.map((s,i)=>`<label class="adm-row" style="cursor:pointer"><input type="checkbox" class="su-chk" value="${i}" checked><div class="who"><div><b>${esc(s.name)}</b> <span class="adm-tag">${s.goal==='help'?'Wants to help':'9 sessions'}</span></div><div style="font-size:12px;color:var(--text2)">${esc(s.email)}${s.group?' · '+esc(s.group):''}</div><div style="font-size:12px;color:var(--text2);white-space:normal">${esc(times(s.availability))}</div>${s.twin?`<div style="font-size:12px;color:#B45309;white-space:normal">Same name already here: ${esc(s.twin)}</div>`:''}</div></label>`).join('')+
-    (SU.length?`<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">${cohorts}<button class="switch-btn" style="color:#fff;background:var(--accent);border-color:var(--accent)" onclick="suDecide('approve',this)">Approve ticked</button><button class="switch-btn" onclick="suDecide('decline',this)">Decline ticked</button></div>`:'<div style="font-size:13px;color:var(--text2);margin-top:4px">Nobody is waiting. New sign-ups show here for your approval.</div>')+
+  el.innerHTML=`<div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center"><div style="font-weight:600">Sign-ups</div><button class="switch-btn" onclick="suCopy(this)">Copy sign-up link</button></div>`+
+    (SU.length?`<div style="font-size:13px;margin-top:8px;color:#B45309">Waiting for your approval (${SU.length})</div>`:'')+SU.map((s,i)=>`<label class="adm-row" style="cursor:pointer"><input type="checkbox" class="su-chk" value="${i}" checked><div class="who"><div><b>${esc(s.name)}</b> <span class="adm-tag">${s.goal==='help'?'Wants to help':'9 sessions'}</span></div><div style="font-size:12px;color:var(--text2)">${esc(s.email)}${s.group?' · '+esc(s.group):''}</div><div style="font-size:12px;color:var(--text2);white-space:normal">${esc(times(s.availability))}</div>${s.twin?`<div style="font-size:12px;color:#B45309;white-space:normal">Same name already here: ${esc(s.twin)}</div>`:''}</div></label>`).join('')+
+    (SU.length?`<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">${cohorts}<button class="switch-btn" style="color:#fff;background:var(--accent);border-color:var(--accent)" onclick="suDecide('approve',this)">Approve ticked</button><button class="switch-btn" onclick="suDecide('decline',this)">Decline ticked</button></div>`:'')+
+    `<div style="font-size:13px;color:var(--text2);margin-top:6px">${r.joined.length?`<b>Joined in the last 7 days (${r.joined.length}):</b> `+r.joined.map(j=>esc(j.name)+(j.group?' ('+esc(j.group)+')':'')+(j.goal==='help'?', helper':'')).join(' · '):'New coaches join at once with this link and show here.'}</div>`+
     `<div style="font-size:12px;color:var(--text2);margin-top:10px">Emails left today: ${r.mailLeft}${r.waiting?` · ${r.waiting} waiting to go out`:''}</div>`;
 }
 async function suCopy(b){try{await navigator.clipboard.writeText(suLink());b.textContent='Copied';}catch(e){prompt('Sign-up link',suLink());}}
