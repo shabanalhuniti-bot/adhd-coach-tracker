@@ -184,6 +184,7 @@ select:focus,input:focus{outline:none;border-color:var(--accent);}
     <button id="login-verify" onclick="verifyCode()" style="display:none;padding:12px;border:none;border-radius:10px;background:var(--accent);color:#fff;font-size:16px;font-weight:600;cursor:pointer">Sign in</button>
     <button id="login-back" onclick="resetLogin()" style="display:none;background:none;border:none;color:var(--text3);font-size:13px;cursor:pointer">Use a different email</button>
     <div id="login-msg" style="font-size:13px;color:var(--text2);text-align:center;min-height:18px"></div>
+    <button id="login-join" onclick="openSignup()" style="background:none;border:none;color:var(--accent);font-size:14px;font-weight:600;cursor:pointer;padding:8px">New here? Sign up</button>
   </div>
   <div class="member-select-grid" id="member-select-grid" style="display:none"></div>
 </div>
@@ -524,6 +525,7 @@ async function loadAll(){
     milestonesData=raw.milestones||[];if(raw.milestonePlan)MS_PLAN=raw.milestonePlan;
     const newList=membersData.filter(m=>m.role!=='DHS'&&m.role!=='Reviewer').map(m=>m.name);
     if(newList.length)MEMBERS=newList;if(currentMember)try{rebuildMemberDropdowns();}catch(e){}
+    suBadge(raw.signups||0);
     assessmentsData=raw.assessments||[];if(raw.assessFrom)ASSESS_FROM=raw.assessFrom;
     // Checkpoints: A=Coach B=Checkpoint C=Transcript D=Report E=Status F=SubmittedDate G=ReviewedDate
     const cpRaw=raw.checkpoints||[];
@@ -1521,11 +1523,13 @@ async function requestCode(){
   const email=document.getElementById('login-email').value.trim();
   if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)){loginMsg('Please enter a valid email.',true);return;}
   const btn=document.getElementById('login-send');btn.disabled=true;btn.textContent='Sending...';
-  try{await fetch(API+'?action=requestcode&email='+encodeURIComponent(email));}catch(e){}
+  let rq=null;try{rq=await fetch(API+'?action=requestcode&email='+encodeURIComponent(email)).then(x=>x.json());}catch(e){}
   btn.disabled=false;btn.textContent='Email me a code';
+  if(rq&&rq.status==='wait'){loginMsg('You asked for several codes. Use the latest one, or try again in an hour.',true);return;}
+  if(rq&&rq.status==='nomail'){loginMsg('The tracker has sent all its emails for today. Please try again tomorrow.',true);return;}
   ['login-email','login-send'].forEach(id=>document.getElementById(id).style.display='none');
   ['login-code','login-verify','login-back'].forEach(id=>document.getElementById(id).style.display='');
-  loginMsg('If '+email+' is registered, a code is on its way. Check spam too.');
+  loginMsg('If '+email+' is registered and approved, a code is on its way. Check spam too.');
   document.getElementById('login-code').focus();
 }
 async function verifyCode(){
@@ -1568,6 +1572,7 @@ startApp();
       <button class="switch-btn" onclick="closeAdmin()">Close</button>
     </div>
     <div id="admin-msg" style="font-size:13px;min-height:18px;margin-bottom:8px"></div>
+    <div id="su-admin" style="border:1px solid var(--border2);border-radius:12px;padding:12px;margin-bottom:16px"></div>
     <div style="border:1px solid var(--border2);border-radius:12px;padding:12px;margin-bottom:16px">
       <div id="adm-form-title" style="font-weight:600;margin-bottom:8px">Add a coach</div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
@@ -1650,7 +1655,7 @@ async function openAdmin(){document.getElementById('admin-panel').style.display=
 async function adminLoad(){
   const r=await admCall('action=listmembers');
   if(!r||r.status!=='ok'){admMsg('Could not load the list. Try again.',true);return;}
-  ADM=r.members;ADM_CONFIRM=0;renderAdmin();
+  ADM=r.members;ADM_CONFIRM=0;renderAdmin();await suLoad();
 }
 function esc(t){return String(t||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 function renderAdmin(){
@@ -1921,6 +1926,88 @@ async function asSubmit(){
   a.edit=false;a.state='Submitted';asRender();asSaved('Submitted ✓');document.getElementById('as-panel').scrollTop=0;loadAll();
 }
 async function asReopen(){const a=AS;const r=await admCall('action=reopenassessment&id='+encodeURIComponent(a.id)+'&observer='+encodeURIComponent(a.observer));if(!r||r.status!=='ok'){asSaved('Could not reopen.');return;}await loadAll();closeAssess();}
+</script>
+<div id="signup-panel" style="display:none;position:fixed;inset:0;background:var(--bg,#fff);z-index:210;overflow:auto">
+  <div style="max-width:560px;margin:0 auto;padding:16px 16px 40px">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+      <div style="font-size:20px;font-weight:700">Sign up for practice</div>
+      <button class="switch-btn" onclick="closeSignup()">Sign in instead</button>
+    </div>
+    <div id="su-form">
+      <div style="font-size:14px;color:var(--text2);margin-bottom:16px">Practise coaching with other coaches, three people per session: a coach, a client and an observer. Fill this in once and the tracker matches you every week.</div>
+      <label class="su-l" for="su-name">Full name</label><input id="su-name" class="su-i" autocomplete="name" maxlength="60" placeholder="First and last name">
+      <label class="su-l" for="su-email">Email</label><input id="su-email" class="su-i" type="email" autocomplete="email" maxlength="120" placeholder="You will sign in with this email">
+      <label class="su-l" for="su-group">Your group or cohort <span style="font-weight:400;color:var(--text2)">(optional)</span></label><input id="su-group" class="su-i" maxlength="40" placeholder="Example: Cohort 401">
+      <input id="su-web" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px">
+      <div class="su-l">What would you like to do?</div>
+      <label class="su-o"><input type="radio" name="su-goal" value="practice"><span><b>Do my 9 practice sessions</b><br>3 as coach, 3 as client, 3 as observer</span></label>
+      <label class="su-o"><input type="radio" name="su-goal" value="help"><span><b>Help other coaches</b><br>I finished my practice and can join as client or observer</span></label>
+      <div class="su-l">When are you usually free?</div>
+      <div style="font-size:13px;color:var(--text2);margin-bottom:6px">Abu Dhabi time. Tick every time that suits you. <b>6–7 PM</b> has the most coaches. You can change this any week.</div>
+      <div id="su-grid"></div>
+      <button id="su-send" onclick="sendSignup()" style="margin-top:16px;width:100%;padding:14px;border:none;border-radius:10px;background:var(--accent);color:#fff;font-size:16px;font-weight:600;cursor:pointer">Sign up</button>
+      <div id="su-msg" role="alert" style="font-size:14px;text-align:center;margin-top:10px;min-height:20px;color:#B91C1C"></div>
+    </div>
+    <div id="su-done" style="display:none;text-align:center;padding:40px 8px">
+      <div style="font-size:22px;font-weight:700;margin-bottom:10px">Thank you, we got it</div>
+      <div style="font-size:15px;color:var(--text2);line-height:1.6">Your sign-up needs to be approved first. After that, you can sign in here with <b id="su-done-mail"></b>, and you’ll get an email when you have a session.</div>
+    </div>
+  </div>
+</div>
+<style>.su-l,.su-o,label.adm-row{text-transform:none!important;letter-spacing:normal!important;color:var(--text)!important}.su-o,label.adm-row{font-weight:400!important}#signup-panel .su-i{font-size:16px!important;padding:12px 14px!important}.su-l{display:block;font-weight:600!important;font-size:14px!important;margin:14px 0 6px}.su-i{width:100%;box-sizing:border-box;padding:12px 14px;border:1px solid var(--border2);border-radius:10px;font-size:16px}
+.su-o{display:flex;gap:10px;align-items:flex-start;padding:12px;border:1px solid var(--border2);border-radius:10px;margin-bottom:8px;font-size:14px;line-height:1.45;cursor:pointer}.su-o input{width:20px;height:20px;margin:1px 0 0;flex:none}</style>
+<script>
+function openSignup(){
+  const g=document.getElementById('su-grid');
+  if(!g.innerHTML)g.innerHTML='<table class="av-t"><tr><th></th>'+AV_SLOTS.map(x=>`<th>${x.replace(':00','').replace(':00','')}</th>`).join('')+'</tr>'+
+    AV_DAYS.map(([k,l])=>`<tr><td>${l}</td>`+AV_SLOTS.map(sl=>`<td><input type="checkbox" class="su-c" aria-label="${l} ${sl}" data-d="${k}" data-s="${sl}"></td>`).join('')+'</tr>').join('')+'</table>';
+  document.getElementById('su-form').style.display='';document.getElementById('su-done').style.display='none';
+  document.getElementById('signup-panel').style.display='block';
+}
+function closeSignup(){document.getElementById('signup-panel').style.display='none';}
+async function sendSignup(){
+  const v=id=>document.getElementById(id).value.trim(),msg=t=>document.getElementById('su-msg').textContent=t||'';
+  const goal=(document.querySelector('input[name=su-goal]:checked')||{}).value,av={};
+  document.querySelectorAll('.su-c:checked').forEach(c=>{(av[c.dataset.d]=av[c.dataset.d]||[]).push(c.dataset.s);});
+  if(v('su-name').split(/\s+/).length<2){msg('Please enter your first and last name.');return;}
+  if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v('su-email'))){msg('Please enter a valid email.');return;}
+  if(!goal){msg('Please choose what you would like to do.');return;}
+  if(!Object.keys(av).length){msg('Please tick at least one time.');return;}
+  const b=document.getElementById('su-send');b.disabled=true;b.textContent='Sending...';msg('');
+  let r=null;
+  try{r=await fetch(API,{method:'POST',body:new URLSearchParams({action:'signup',name:v('su-name'),email:v('su-email'),group:v('su-group'),goal,website:v('su-web'),availability:JSON.stringify(av)})}).then(x=>x.json());}catch(e){}
+  b.disabled=false;b.textContent='Sign up';
+  if(!r){msg('Connection problem. Please try again.');return;}
+  if(r.status!=='ok'){msg(r.message||'Could not send. Please try again.');return;}
+  document.getElementById('su-done-mail').textContent=v('su-email');
+  document.getElementById('su-form').style.display='none';document.getElementById('su-done').style.display='';document.getElementById('signup-panel').scrollTop=0;
+}
+// ─── ADMIN: sign-ups waiting ───
+let SU=[],SU_NO=false;
+function suBadge(n){const b=document.getElementById('admin-btn');if(b)b.textContent='Admin'+(n?` (${n})`:'');}
+function suLink(){return location.origin+location.pathname+'?join';}
+async function suLoad(){
+  const r=await admCall('action=listsignups'),el=document.getElementById('su-admin');
+  if(!r||r.status!=='ok'){el.textContent='Could not load the sign-ups.';return;}
+  SU=r.signups;SU_NO=false;suBadge(SU.length);
+  const times=a=>Object.entries(a).map(([d,s])=>d+' '+s.map(x=>x[0]).join(', ')).join(' · ')||'no times';
+  const cohorts='<input id="su-cohort" class="adm-in" style="width:190px" list="adm-cohorts" placeholder="Cohort (blank = as typed)">';
+  el.innerHTML=`<div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center"><div style="font-weight:600">Sign-ups waiting (${SU.length})</div><button class="switch-btn" onclick="suCopy(this)">Copy sign-up link</button></div>`+
+    SU.map((s,i)=>`<label class="adm-row" style="cursor:pointer"><input type="checkbox" class="su-chk" value="${i}" checked><div class="who"><div><b>${esc(s.name)}</b> <span class="adm-tag">${s.goal==='help'?'Wants to help':'9 sessions'}</span></div><div style="font-size:12px;color:var(--text2)">${esc(s.email)}${s.group?' · '+esc(s.group):''}</div><div style="font-size:12px;color:var(--text2);white-space:normal">${esc(times(s.availability))}</div>${s.twin?`<div style="font-size:12px;color:#B45309;white-space:normal">Same name already here: ${esc(s.twin)}</div>`:''}</div></label>`).join('')+
+    (SU.length?`<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">${cohorts}<button class="switch-btn" style="color:#fff;background:var(--accent);border-color:var(--accent)" onclick="suDecide('approve',this)">Approve ticked</button><button class="switch-btn" onclick="suDecide('decline',this)">Decline ticked</button></div>`:'<div style="font-size:13px;color:var(--text2);margin-top:4px">Nobody is waiting. New sign-ups show here for your approval.</div>')+
+    `<div style="font-size:12px;color:var(--text2);margin-top:10px">Emails left today: ${r.mailLeft}${r.waiting?` · ${r.waiting} waiting to go out`:''}</div>`;
+}
+async function suCopy(b){try{await navigator.clipboard.writeText(suLink());b.textContent='Copied';}catch(e){prompt('Sign-up link',suLink());}}
+async function suDecide(decision,b){
+  const emails=[...document.querySelectorAll('.su-chk:checked')].map(c=>SU[c.value].email);
+  if(!emails.length){admMsg('Tick at least one person.',true);return;}
+  if(decision==='decline'&&!SU_NO){SU_NO=true;b.textContent=`Sure? Decline ${emails.length}`;return;}
+  b.disabled=true;
+  const r=await apiPost({action:'decidesignups',decision,emails:JSON.stringify(emails),cohort:document.getElementById('su-cohort').value.trim()});
+  if(!r||r.status!=='ok'){b.disabled=false;admMsg((r&&r.message)||'Could not save. Try again.',true);return;}
+  await adminLoad();admMsg(r.count+(decision==='approve'?' approved. They can sign in now.':' declined.'));loadAll();
+}
+if(/[?&]join\b/.test(location.search)&&!TOKEN)openSignup();
 </script>
 
 </body>
