@@ -177,10 +177,12 @@ select:focus,input:focus{outline:none;border-color:var(--accent);}
 <div id="select-screen" class="select-screen">
   <div class="select-logo">ADHD Coach <span>Journey</span></div>
   <div class="select-sub" id="login-sub">Sign in with your email 👇</div>
+  <div id="login-open" role="status" style="font-size:15px;color:var(--text2);margin-top:8px"></div>
   <form id="login-box" onsubmit="loginGo(event)" style="width:100%;max-width:340px;display:flex;flex-direction:column;gap:10px;margin-top:8px">
     <input id="login-email" name="email" type="email" autocomplete="username" placeholder="Your email" class="lg-i">
     <input id="login-code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="6-digit code from the email" class="lg-i" style="display:none">
     <div style="position:relative"><input id="login-pass" name="password" type="password" autocomplete="current-password" placeholder="Password" maxlength="100" class="lg-i" style="padding-right:64px!important"><button type="button" class="lg-eye" onclick="pwEye(this,'login-pass')">Show</button></div>
+    <label style="display:flex;align-items:center;gap:10px;font-size:15px;font-weight:400;color:var(--text);text-transform:none;letter-spacing:normal;cursor:pointer;padding:4px 2px"><input id="login-keep" type="checkbox" checked style="width:20px;height:20px;margin:0"> Keep me signed in</label>
     <button id="login-send" type="submit" style="padding:12px;border:none;border-radius:10px;background:var(--accent);color:#fff;font-size:16px;font-weight:600;cursor:pointer">Sign in</button>
     <div id="login-msg" role="alert" style="font-size:13px;color:var(--text2);text-align:center;min-height:18px"></div>
     <button id="login-forgot" type="button" onclick="forgot()" style="background:none;border:none;color:var(--text2);font-size:14px;cursor:pointer;padding:6px">Forgot password, or no password yet?</button>
@@ -415,7 +417,13 @@ select:focus,input:focus{outline:none;border-color:var(--accent);}
 const API='https://script.google.com/macros/s/AKfycbxUp7AWZsdF_GOz4ncipQP08YnnNEkB3FklqLel442-7wHpgpqJTgmGtZ-CUkv1R7SpPQ/exec';
 const TOKEN_KEY='act_token_'+API.slice(-14,-5);
 let IS_ADMIN=false;
-let TOKEN=null;try{TOKEN=localStorage.getItem(TOKEN_KEY);}catch(e){}
+// Keep me signed in: remembered on this device. Without it: only until the browser tab is closed.
+const ME_KEY=TOKEN_KEY+'_me';let TOKEN=null,KEEP=true,ME0=null;
+try{TOKEN=sessionStorage.getItem(TOKEN_KEY);if(TOKEN)KEEP=false;else TOKEN=localStorage.getItem(TOKEN_KEY);ME0=JSON.parse((KEEP?localStorage:sessionStorage).getItem(ME_KEY)||'null');}catch(e){}
+function forgetMe(){[()=>localStorage,()=>sessionStorage].forEach(g=>{try{g().removeItem(TOKEN_KEY);g().removeItem(ME_KEY);}catch(e){}});}
+function rememberMe(r){try{const st=KEEP?localStorage:sessionStorage;st.setItem(TOKEN_KEY,TOKEN);st.setItem(ME_KEY,JSON.stringify({name:r.name,role:r.role,display:r.display||'',admin:!!r.admin}));}catch(e){}}
+function opening(t){document.getElementById('login-box').style.display=t?'none':'flex';document.getElementById('login-open').textContent=t||'';document.getElementById('login-sub').style.display=t?'none':'';}
+if(TOKEN)opening('Opening your tracker...');
 function tok(){return '&token='+encodeURIComponent(TOKEN||'');}
 function localToday(){const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
 let MEMBERS=['Reem','Amani','Eman','Lina','Rayah','Sarah Ayouni','Maymouna','Shaban','Sarah Abbas','Mirna Kassis'];
@@ -1566,10 +1574,12 @@ async function loginGo(ev){
   if(r.status==='wait'){loginMsg('Too many tries. Please wait 15 minutes, or set a new password below.',true);return;}
   if(r.status==='expired'){loginMsg('This code expired. Press Back to sign in and ask for a new one.',true);return;}
   if(r.status!=='ok'){loginMsg(r.message||(reset?'That code is not right. Please try again.':'Email or password is not right.'),true);return;}
+  KEEP=document.getElementById('login-keep').checked;
   enter(r);
 }
 function enter(r){
-  if(r.token){TOKEN=r.token;try{localStorage.setItem(TOKEN_KEY,TOKEN);}catch(e){}}
+  if(r.token){forgetMe();TOKEN=r.token;}
+  rememberMe(r);opening('');
   resetLogin();IS_ADMIN=!!r.admin;MY_DISPLAY=r.display||'';selectMember(r.name,r.role);showAdminBtn();
   if(r.hasPassword===false)askPassword(r);
 }
@@ -1585,19 +1595,24 @@ async function savePassword(ev){
 }
 async function signOut(tellServer){
   if(tellServer&&TOKEN){try{await fetch(API+'?action=logout'+tok());}catch(e){}}
-  TOKEN=null;IS_ADMIN=false;REVIEW_MODE=false;showAdminBtn();closeAdmin();try{closeAvail();}catch(e){}try{localStorage.removeItem(TOKEN_KEY);}catch(e){}
+  TOKEN=null;IS_ADMIN=false;REVIEW_MODE=false;showAdminBtn();closeAdmin();try{closeAvail();}catch(e){}forgetMe();opening('');
   switchMember();
 }
 async function startApp(){
   if(!TOKEN)return;
-  loginMsg('Signing you in...');
+  const t=TOKEN,quick=!!(ME0&&ME0.name);
+  if(quick)enter(ME0); // open at once, and check the sign-in in the background
   let r=null;
-  try{r=await fetch(API+'?action=whoami'+tok()).then(x=>x.json());}catch(e){}
-  if(r&&r.status==='ok'){enter(r);}
-  else if(r&&r.status==='unauthorized'){loginMsg('');signOut();}
-  else loginMsg('Connection problem. Refresh to try again.',true);
+  for(let i=0;i<3&&!r;i++){if(i)await new Promise(x=>setTimeout(x,1500));try{r=await fetch(API+'?action=whoami'+tok()).then(x=>x.json());}catch(e){}}
+  if(TOKEN!==t)return; // signed out or in again meanwhile
+  if(r&&r.status==='unauthorized'){signOut();loginMsg('Please sign in again.');return;}
+  if(r&&r.status==='ok'){
+    if(!quick){enter(r);return;}
+    rememberMe(r);IS_ADMIN=!!r.admin;MY_DISPLAY=r.display||'';showAdminBtn();if(r.hasPassword===false)askPassword(r);return;
+  }
+  if(!quick)opening('Connection problem. Refresh the page to try again.');
 }
-startApp();
+document.addEventListener('DOMContentLoaded',startApp);
 </script>
 <div id="pw-panel" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:220;align-items:center;justify-content:center;padding:16px">
   <form onsubmit="savePassword(event)" style="background:var(--bg,#fff);border-radius:16px;padding:20px;width:100%;max-width:380px;display:flex;flex-direction:column;gap:10px">
