@@ -1840,7 +1840,7 @@ async function openAvail(who){
   document.getElementById('avail-save').style.display='';
   const av=r.availability||{},wk=avWeek();
   document.getElementById('avail-intro').textContent=r.paused?'You’re paused, so you won’t be scheduled. To come back, open Profile and choose to practise or help.':(r&&r.practiceDone)
-    ?'You’ve finished your practice sessions. Tick times only if you’d like to help new coaches as client or observer. Leave it empty and you won’t be scheduled.'
+    ?'You’ve finished your practice sessions. Tick times only if you’d like to help new coaches. Leave it empty and you won’t be scheduled.'
     :`Next schedule: ${wk.from} to ${wk.to}. Tick every time you can practise and press Save by ${wk.by} (Abu Dhabi time). Your ticks stay for the weeks after, so update them if a week is different. The more you tick, the faster you finish.`;
   document.getElementById('avail-grid').innerHTML='<table class="av-t"><tr><th></th>'+AV_SLOTS.map(x=>`<th>${x.replace(':00','').replace(':00','')}</th>`).join('')+'</tr>'+
     AV_DAYS.map(([k,l],i)=>`<tr><td>${l}<div style="font-size:12px;font-weight:400;color:var(--text2)">${wk.dates[i]}</div></td>`+AV_SLOTS.map(sl=>`<td><input type="checkbox" class="av-c" data-d="${k}" data-s="${sl}" ${(av[k]||[]).includes(sl)?'checked':''}></td>`).join('')+'</tr>').join('')+'</table>';
@@ -2022,7 +2022,7 @@ async function asReopen(){const a=AS;const r=await admCall('action=reopenassessm
       <input id="su-web" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px">
       <div class="su-l">What would you like to do?</div>
       <label class="su-o"><input type="radio" name="su-goal" value="practice"><span><b>Do my 9 practice sessions</b><br>3 as coach, 3 as client, 3 as observer</span></label>
-      <label class="su-o"><input type="radio" name="su-goal" value="help"><span><b>Help other coaches</b><br>I finished my practice and can join as client or observer</span></label>
+      <label class="su-o"><input type="radio" name="su-goal" value="help"><span><b>Help other coaches</b><br>I finished my practice and can join as coach, client or observer</span></label>
       <div class="su-l">When are you usually free?</div>
       <div style="font-size:13px;color:var(--text2);margin-bottom:6px">Abu Dhabi time. The more times you tick, the easier it is to match you and the faster you finish. You can change this any week.</div>
       <div id="su-grid"></div>
@@ -2194,7 +2194,7 @@ function renderProfile(){
   document.getElementById('prof-body').innerHTML=
     (coach?`<div class="as-card"><div style="font-weight:700;font-size:16px;margin-bottom:10px">My practice</div>
       ${o('practice','I’m doing my 9 practice sessions',p.finished?'You’ve finished all 9. Well done!':'Schedule me as coach, client and observer',p.finished)}
-      ${o('help','I’m helping other coaches','Schedule me only as client or observer, when someone is needed')}
+      ${o('help','I’m helping other coaches','Schedule me as coach, client or observer, only when someone is needed')}
       ${o('pause','Pause: don’t schedule me','For a break, or if you no longer want to practise. Come back any time')}
       <div id="pr-hint" style="font-size:13px;color:var(--text2);line-height:1.6;margin:4px 2px 0"></div>
       <div style="display:flex;gap:8px;margin-top:14px">${bar('As coach',st.coachSessions)}${bar('As client',st.clientSessions)}${bar('As observer',st.obsSessions)}</div></div>`:'')+
