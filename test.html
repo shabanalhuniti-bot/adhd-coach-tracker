@@ -355,7 +355,7 @@ select:focus,input:focus{outline:none;border-color:var(--accent);}
         </div>
       </div>
       <div class="form-group full"><label>Session #</label><select id="ep-session-num"><option value="">—</option><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4 — Evaluation session</option></select></div>
-      <div class="form-group full"><label>Transcript submitted?</label><select id="ep-transcript"><option value="No">No</option><option value="Yes">Yes</option></select></div>
+      <div class="form-group full" id="ep-rec-box"><label>Recording and transcript</label><button type="button" id="ep-rec" class="switch-btn" style="width:100%;padding:12px;font-size:14px;font-weight:600;color:var(--accent)"></button><select id="ep-transcript" style="display:none"><option value="No">No</option><option value="Yes">Yes</option></select></div>
       <div class="form-group full">
         <label>Status</label>
         <select id="ep-status"><option value="Booked">Booked</option><option value="Complete">Complete</option></select>
@@ -859,7 +859,7 @@ async function openFile(id){
 }
 function msModal(html){
   let el=document.getElementById('ms-modal');
-  if(!el){el=document.createElement('div');el.id='ms-modal';el.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:300;display:flex;align-items:center;justify-content:center;padding:16px';document.body.appendChild(el);}
+  if(!el){el=document.createElement('div');el.id='ms-modal';el.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:2000;display:flex;align-items:center;justify-content:center;padding:16px';document.body.appendChild(el);}
   el.innerHTML=`<div style="background:var(--bg,#fff);border-radius:14px;max-width:460px;width:100%;padding:16px;max-height:90vh;overflow:auto">${html}</div>`;el.style.display='flex';
 }
 function closeMs(){const el=document.getElementById('ms-modal');if(el)el.style.display='none';}
@@ -1183,6 +1183,10 @@ function openEditPractice(rowIndex){
   initObs('ep', s.observers||[]);
   document.getElementById('ep-session-num').value=s.sessionNum||'';
   document.getElementById('ep-transcript').value=s.transcript||'No';
+  const rb=document.getElementById('ep-rec'),rr=recOf(s);
+  document.getElementById('ep-rec-box').style.display=s.id&&(s.coach===currentMember||isAdm())?'':'none';
+  rb.disabled=s.date>dubaiToday();rb.onclick=()=>editRec(s.id);
+  rb.textContent=rb.disabled?'You can add them on the day of the session':rr.link&&rr.file?'Change the video link or transcript':'Add the video link and transcript';
   document.getElementById('ep-status').value=s.status||'Booked';
   document.getElementById('ep-save-btn').dataset.row=rowIndex;
   document.getElementById('edit-p-modal').style.display='flex';
@@ -1871,9 +1875,9 @@ let AS=null,AS_T=null;
 function hasMemberObserver(obs){const names=membersData.map(m=>m.name);return String(obs||'').split(',').map(x=>x.trim()).some(o=>names.includes(o));}
 function isRev(){return isAdm()||currentRole==='DHS';}
 function assessTag(s){
-  if(s.date<ASSESS_FROM)return'';
+  if(s.date<ASSESS_FROM)return recOf(s).link&&recOf(s).file?'<span class="srb srb-complete">Recording ✓</span>':'';
   const w=waitingFor(s);
-  return(assessedBy(s).length?'<span class="srb srb-complete">Assessed ✓</span>':'')+(s.date>=REC_FROM&&!needsRecording(s)?'<span class="srb srb-complete">Recording ✓</span>':'')+
+  return(assessedBy(s).length?'<span class="srb srb-complete">Assessed ✓</span>':'')+(recOf(s).link&&recOf(s).file?'<span class="srb srb-complete">Recording ✓</span>':'')+
     (s.status==='Complete'&&w.length?`<span class="srb" style="background:var(--amber-bg);color:var(--amber)">Doesn’t count yet: waiting for ${w.join(', ').replace(/, ([^,]*)$/,' and $1')}</span>`:'');
 }
 function assessButtons(s){
@@ -2064,11 +2068,11 @@ function recOf(s){return recData.find(r=>r.id===s.id)||{};}
 function needsRecording(s){if(!s.observers||s.date<REC_FROM)return false;const r=recOf(s);return !(r.link&&r.file);}
 function waitingFor(s){const r=recOf(s),w=[];if(needsAssessment(s))w.push('assessment');if(needsRecording(s)){if(!r.link)w.push('recording');if(!r.file)w.push('transcript');}return w;}
 function recButtons(s){
-  if(!s.id||s.date<REC_FROM)return'';
+  if(!s.id)return'';
   const own=s.coach===currentMember||isAdm(),part=own||isRev()||s.client===currentMember||s.observers.includes(currentMember),r=recOf(s);
   let h='';
   if(part&&(r.link||r.file))h+=`<button class="sa-btn" style="background:var(--purple-bg);color:var(--purple)" onclick="openRec('${s.id}')">Open recording</button>`;
-  if(own&&s.date<=dubaiToday()){const miss=needsRecording(s),mine=s.coach===currentMember;h+=`<button class="sa-btn" style="${miss&&mine?'background:var(--accent);color:#fff':'background:var(--purple-bg);color:var(--purple)'}" onclick="editRec('${s.id}')">${!miss?'Change recording':r.link?'Add transcript':r.file?'Add video link':'Add recording'}</button>`;}
+  if(own&&s.date<=dubaiToday()){const miss=needsRecording(s),mine=s.coach===currentMember;h+=`<button class="sa-btn" style="${miss&&mine?'background:var(--accent);color:#fff':'background:var(--purple-bg);color:var(--purple)'}" onclick="editRec('${s.id}')">${r.link&&r.file?'Change recording':r.link?'Add transcript':r.file?'Add video link':'Add recording'}</button>`;}
   return h;
 }
 function recTodo(){
@@ -2081,10 +2085,10 @@ function editRec(id){
   const s=practiceSessions.find(x=>x.id===id);if(!s)return;const r=recOf(s);
   msModal(`<div style="font-weight:700;font-size:17px;margin-bottom:2px">Recording and transcript</div>
     <div style="font-size:13px;color:var(--text2);margin-bottom:14px">${fmtDate(s.date)} · ${s.slot} · client ${esc(nm(s.client))}</div>
-    <div style="font-weight:600;font-size:14px;margin-bottom:6px">1. Video link ${r.link?'<span style="color:#1A7F4B">✓ added</span>':''}</div>
+    <div style="font-weight:600;font-size:14px;margin-bottom:6px">1. Video link ${r.link?`<span style="color:#1A7F4B">✓ added</span><button type="button" onclick="dropRec('${id}','link')" style="background:none;border:none;color:#B91C1C;font-size:13px;cursor:pointer;padding:4px 8px">Remove</button>`:''}</div>
     <input id="rec-link" class="lg-i" type="url" inputmode="url" placeholder="${r.link?'Paste a new link to replace it':'https://'}">
     <div style="font-size:13px;color:var(--text2);margin-top:6px">Google Drive, OneDrive, Dropbox or unlisted YouTube. <a href="${HELP_URL}" target="_blank" rel="noopener" style="color:var(--accent);font-weight:600">Show me how, step by step</a></div>
-    <div style="font-weight:600;font-size:14px;margin:16px 0 6px">2. Transcript file ${r.file?'<span style="color:#1A7F4B">✓ added</span>':''}</div>
+    <div style="font-weight:600;font-size:14px;margin:16px 0 6px">2. Transcript file ${r.file?`<span style="color:#1A7F4B">✓ added</span><button type="button" onclick="dropRec('${id}','file')" style="background:none;border:none;color:#B91C1C;font-size:13px;cursor:pointer;padding:4px 8px">Remove</button>`:''}</div>
     <input type="file" id="rec-file" aria-label="Transcript file" accept=".pdf,.doc,.docx,.txt,.rtf,.odt,.vtt,.srt" style="font-size:14px;max-width:100%">
     <div style="font-size:13px;color:var(--text2);margin-top:6px">Word, PDF or text, up to 15 MB. You can save one now and add the other later.</div>
     <div style="font-size:12px;color:var(--text2);margin-top:14px;background:var(--surface2);padding:10px;border-radius:8px">Only you, your client, the observer and the reviewers can open these from the tracker. Record only if everyone in the session agreed.</div>
@@ -2103,6 +2107,12 @@ async function saveRec(id){
   if(!r){msg('Connection problem. Please try again.');return;}
   if(r.status!=='ok'){msg(r.message||'Could not save. Please try again.');return;}
   await loadAll();closeMs();
+}
+async function dropRec(id,what){
+  if(!confirm(what==='link'?'Remove the video link?':'Remove the transcript?'))return;
+  const r=await apiPost({action:'saverecording',id,remove:what});
+  if(!r||r.status!=='ok'){document.getElementById('rec-msg').textContent='Could not remove it. Please try again.';return;}
+  await loadAll();editRec(id);
 }
 async function openRec(id){
   const s=practiceSessions.find(x=>x.id===id);if(!s)return;
