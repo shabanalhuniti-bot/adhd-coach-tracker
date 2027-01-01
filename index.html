@@ -451,7 +451,8 @@ let membersData=[];
 let checkpointsData=[];
 let milestonesData=[];
 let REVIEW_MODE=false;
-let MS_PLAN=[{n:1,at:10,phase:'LDPA phase 1'},{n:2,at:25,phase:'LDPA phase 2'},{n:3,at:50,phase:'LDPA phase 3'},{n:4,at:60,phase:'ICF phase 1'},{n:5,at:75,phase:'ICF phase 2'},{n:6,at:100,phase:'ICF phase 3'}];
+let MS_PLAN=[{n:1,at:25,phase:'LDPA phase 1'},{n:2,at:50,phase:'LDPA phase 2'},{n:3,at:60,phase:'ICF phase 1'},{n:4,at:75,phase:'ICF phase 2'},{n:5,at:100,phase:'ICF phase 3'}];
+let recData=[],REC_FROM='9999-12-31'; // the start date comes from the server
 let practiceSessions=[],coachingSessions=[];
 // Each person has a permanent ID (m.name). nm() gives the name to show for it.
 function bareName(k){return String(k||'').replace(/ #[0-9a-f]{6}$/,'');}
@@ -463,7 +464,7 @@ let assessmentsData=[],ASSESS_FROM='2026-12-28';
 // A practice session counts when it is complete and its observer has submitted the assessment.
 function assessedBy(s){return (s.observers||[]).filter(o=>s.id&&assessmentsData.some(a=>a.id===s.id&&a.observer===o&&a.status==='Submitted'));}
 function needsAssessment(s){return !!s.observers&&s.date>=ASSESS_FROM&&!assessedBy(s).length;}
-function counts(s){return s.status==='Complete'&&!needsAssessment(s);}
+function counts(s){return s.status==='Complete'&&!needsAssessment(s)&&!needsRecording(s);}
 let pendingDelete=null;
 
 // HELPERS
@@ -527,6 +528,7 @@ async function loadAll(){
     const newList=membersData.filter(m=>m.role!=='DHS'&&m.role!=='Reviewer').map(m=>m.name);
     if(newList.length)MEMBERS=newList;if(currentMember)try{rebuildMemberDropdowns();}catch(e){}
     suBadge(raw.signups||0);
+    recData=raw.recordings||[];if(raw.recFrom)REC_FROM=raw.recFrom;
     assessmentsData=raw.assessments||[];if(raw.assessFrom)ASSESS_FROM=raw.assessFrom;
     // Checkpoints: A=Coach B=Checkpoint C=Transcript D=Report E=Status F=SubmittedDate G=ReviewedDate
     const cpRaw=raw.checkpoints||[];
@@ -615,11 +617,11 @@ function getMemberStats(name){
   const practiceDone=!!(me&&me.practiceDone)||(coachSessions>=3&&clientSessions>=3&&obsSessions>=3);
   const myMs=milestonesData.filter(m=>m.coach===name);
   const approved=n=>myMs.some(m=>m.n===n&&m.status==='Approved');
-  const ldpaDone=approved(3);
+  const ldpaDone=approved(2);
   const track=ldpaDone?'ICF':'LDPA';
   const goal=ldpaDone?100:50;
   const checkpoints=[];const myCheckpoints=checkpointsData.filter(c=>c.coach===name);
-  return{coachSessions,clientSessions,obsSessions,practiceTotal,completedCoaching,track,goal,checkpoints,myCheckpoints,practiceDone,myMs,ldpaDone,icfDone:approved(6)};
+  return{coachSessions,clientSessions,obsSessions,practiceTotal,completedCoaching,track,goal,checkpoints,myCheckpoints,practiceDone,myMs,ldpaDone,icfDone:approved(5)};
 }
 
 function getStage(stats){
@@ -739,8 +741,8 @@ function renderJourney(){
 
   // Stage 2 — LDPA and Stage 3 — ICF, each with 3 milestones
   const ldpaLocked=!s1done, icfLocked=!stats.ldpaDone;
-  document.getElementById('stage2-card').innerHTML=phaseCard('LDPA coaching','50 sessions with real clients · 3 milestones',stats,[1,2,3],50,ldpaLocked,stats.ldpaDone);
-  document.getElementById('stage3-card').innerHTML=phaseCard('ICF coaching','Continue to 100 sessions · 3 milestones, then the ICF test',stats,[4,5,6],100,icfLocked,stats.icfDone);
+  document.getElementById('stage2-card').innerHTML=phaseCard('LDPA coaching','50 sessions with real clients · 2 milestones',stats,[1,2],50,ldpaLocked,stats.ldpaDone);
+  document.getElementById('stage3-card').innerHTML=phaseCard('ICF coaching','Continue to 100 sessions · 3 milestones, then the ICF test',stats,[3,4,5],100,icfLocked,stats.icfDone);
 }
 
 function msStatusInfo(m){
@@ -864,11 +866,11 @@ function closeMs(){const el=document.getElementById('ms-modal');if(el)el.style.d
 function openMsSubmit(n){
   const plan=MS_PLAN.find(p=>p.n===n);
   msModal(`<div style="font-weight:700;font-size:16px;margin-bottom:4px">Milestone ${n} · session ${plan.at}</div>
-    <div style="font-size:13px;color:var(--text2);margin-bottom:12px">Send the transcript of a recorded session, or a video link (WeTransfer or SendGB). Your next sessions open once it's approved.</div>
+    <div style="font-size:13px;color:var(--text2);margin-bottom:12px">Send the transcript of a recorded session, or a video link. Your next sessions open once it's approved.</div>
     <label style="font-size:13px"><input type="radio" name="ms-kind" value="file" checked onchange="msKind()"> Transcript file</label>
     <label style="font-size:13px;margin-left:12px"><input type="radio" name="ms-kind" value="link" onchange="msKind()"> Video link</label>
     <div id="ms-file-box" style="margin-top:10px"><input type="file" id="ms-file" accept=".pdf,.doc,.docx,.txt,.rtf,.odt"></div>
-    <div id="ms-link-box" style="display:none;margin-top:10px"><input id="ms-link" class="adm-in" placeholder="https://we.tl/... or https://sendgb.com/..."><div style="font-size:11px;color:var(--text3);margin-top:4px">WeTransfer links expire after a few days, so the reviewer should open it soon.</div></div>
+    <div id="ms-link-box" style="display:none;margin-top:10px"><input id="ms-link" class="adm-in" placeholder="https://"><div style="font-size:12px;color:var(--text2);margin-top:4px">Google Drive, OneDrive, Dropbox or unlisted YouTube. <a href="video-help.html" target="_blank" rel="noopener" style="color:var(--accent);font-weight:600">Show me how, step by step</a></div></div>
     <textarea id="ms-note" class="adm-in" style="margin-top:10px;height:70px" placeholder="Note for the reviewer (optional)"></textarea>
     <div id="ms-msg" style="font-size:13px;min-height:18px;margin-top:6px"></div>
     <div style="display:flex;gap:8px;margin-top:8px"><button id="ms-send" onclick="sendMs(${n})" style="flex:1;padding:10px;border:none;border-radius:10px;background:var(--accent);color:#fff;font-weight:600;cursor:pointer">Submit</button><button class="switch-btn" onclick="closeMs()">Cancel</button></div>`);
@@ -939,7 +941,7 @@ function renderSessions(){
         ${assessTag(s)}
       </div>
       <div class="session-actions">
-        ${assessButtons(s)}
+        ${recButtons(s)}${assessButtons(s)}
         ${!isAdm()&&!myRole?'':s.status!=='Complete'?`<button class="sa-btn sa-mark" onclick="markComplete('practice',${s.rowIndex})">Mark complete</button>`:''}
         ${!s.observers.includes(currentMember)&&s.coach!==currentMember&&s.client!==currentMember?`<button class="sa-btn" style="background:var(--purple-bg);color:var(--purple)" onclick="joinAsObserver(${s.rowIndex})">Join as observer</button>`:''}
         ${!isAdm()&&!myRole?'':`<button class="sa-btn" style="background:var(--accent-bg);color:var(--accent)" onclick="openEditPractice(${s.rowIndex})">Edit</button>
@@ -1870,8 +1872,9 @@ function hasMemberObserver(obs){const names=membersData.map(m=>m.name);return St
 function isRev(){return isAdm()||currentRole==='DHS';}
 function assessTag(s){
   if(s.date<ASSESS_FROM)return'';
-  if(assessedBy(s).length)return'<span class="srb srb-complete">Assessed ✓</span>';
-  return s.status==='Complete'?'<span class="srb" style="background:var(--amber-bg);color:var(--amber)">Doesn’t count yet: waiting for assessment</span>':'';
+  const w=waitingFor(s);
+  return(assessedBy(s).length?'<span class="srb srb-complete">Assessed ✓</span>':'')+(s.date>=REC_FROM&&!needsRecording(s)?'<span class="srb srb-complete">Recording ✓</span>':'')+
+    (s.status==='Complete'&&w.length?`<span class="srb" style="background:var(--amber-bg);color:var(--amber)">Doesn’t count yet: waiting for ${w.join(', ').replace(/, ([^,]*)$/,' and $1')}</span>`:'');
 }
 function assessButtons(s){
   if(!s.id)return'';
@@ -1887,7 +1890,7 @@ function renderAssessTodo(){
   const el=document.getElementById('assess-todo');if(!el)return;
   const t=dubaiToday();
   const mine=practiceSessions.filter(s=>s.id&&s.date>=ASSESS_FROM&&s.date<=t&&s.observers.includes(currentMember)&&!assessedBy(s).includes(currentMember)).sort((a,b)=>a.date.localeCompare(b.date));
-  el.innerHTML=mine.map(s=>`<div class="as-card" style="border-color:var(--accent)"><div style="font-weight:700;font-size:15px">Assessment to fill in</div><div style="font-size:13px;color:var(--text2);margin:4px 0 10px">${fmtDate(s.date)} · ${s.slot} · coach ${esc(nm(s.coach))}. The session counts for all three of you once you submit it.</div><button class="submit-btn" onclick="openAssess('${s.id}',${s.observers.indexOf(currentMember)})">Open the form</button></div>`).join('');
+  el.innerHTML=recTodo()+mine.map(s=>`<div class="as-card" style="border-color:var(--accent)"><div style="font-weight:700;font-size:15px">Assessment to fill in</div><div style="font-size:13px;color:var(--text2);margin:4px 0 10px">${fmtDate(s.date)} · ${s.slot} · coach ${esc(nm(s.coach))}. Your assessment is needed for the session to count for all three of you.</div><button class="submit-btn" onclick="openAssess('${s.id}',${s.observers.indexOf(currentMember)})">Open the form</button></div>`).join('');
 }
 function asKey(){return 'as_'+TOKEN_KEY+'_'+AS.id+'_'+AS.observer;}
 function asBlank(){return{g:{},c:{},str:['','',''],imp:['','',''],fin:'',ts:0};}
@@ -2053,6 +2056,66 @@ async function suDecide(decision,b){
   await adminLoad();admMsg(r.count+(decision==='approve'?' approved. They can sign in now.':' declined.'));loadAll();
 }
 if(/[?&]join\b/.test(location.search)&&!TOKEN)openSignup();
+</script>
+
+<script>
+// ─── RECORDING AND TRANSCRIPT of a practice session ───
+function recOf(s){return recData.find(r=>r.id===s.id)||{};}
+function needsRecording(s){if(!s.observers||s.date<REC_FROM)return false;const r=recOf(s);return !(r.link&&r.file);}
+function waitingFor(s){const r=recOf(s),w=[];if(needsAssessment(s))w.push('assessment');if(needsRecording(s)){if(!r.link)w.push('recording');if(!r.file)w.push('transcript');}return w;}
+function recButtons(s){
+  if(!s.id||s.date<REC_FROM)return'';
+  const own=s.coach===currentMember||isAdm(),part=own||isRev()||s.client===currentMember||s.observers.includes(currentMember),r=recOf(s);
+  let h='';
+  if(part&&(r.link||r.file))h+=`<button class="sa-btn" style="background:var(--purple-bg);color:var(--purple)" onclick="openRec('${s.id}')">Open recording</button>`;
+  if(own&&s.date<=dubaiToday()){const miss=needsRecording(s),mine=s.coach===currentMember;h+=`<button class="sa-btn" style="${miss&&mine?'background:var(--accent);color:#fff':'background:var(--purple-bg);color:var(--purple)'}" onclick="editRec('${s.id}')">${!miss?'Change recording':r.link?'Add transcript':r.file?'Add video link':'Add recording'}</button>`;}
+  return h;
+}
+function recTodo(){
+  const t=dubaiToday();
+  return practiceSessions.filter(s=>s.id&&s.coach===currentMember&&s.date<=t&&needsRecording(s)).sort((a,b)=>a.date.localeCompare(b.date)).map(s=>{const r=recOf(s);
+    return`<div class="as-card" style="border-color:var(--accent)"><div style="font-weight:700;font-size:15px">${r.link?'Transcript to add':r.file?'Video link to add':'Recording and transcript to add'}</div><div style="font-size:13px;color:var(--text2);margin:4px 0 10px">${fmtDate(s.date)} · ${s.slot} · client ${esc(nm(s.client))}. The session counts for all three of you once both are in.</div><button class="submit-btn" onclick="editRec('${s.id}')">Add now</button></div>`;}).join('');
+}
+const HELP_URL='video-help.html';
+function editRec(id){
+  const s=practiceSessions.find(x=>x.id===id);if(!s)return;const r=recOf(s);
+  msModal(`<div style="font-weight:700;font-size:17px;margin-bottom:2px">Recording and transcript</div>
+    <div style="font-size:13px;color:var(--text2);margin-bottom:14px">${fmtDate(s.date)} · ${s.slot} · client ${esc(nm(s.client))}</div>
+    <div style="font-weight:600;font-size:14px;margin-bottom:6px">1. Video link ${r.link?'<span style="color:#1A7F4B">✓ added</span>':''}</div>
+    <input id="rec-link" class="lg-i" type="url" inputmode="url" placeholder="${r.link?'Paste a new link to replace it':'https://'}">
+    <div style="font-size:13px;color:var(--text2);margin-top:6px">Google Drive, OneDrive, Dropbox or unlisted YouTube. <a href="${HELP_URL}" target="_blank" rel="noopener" style="color:var(--accent);font-weight:600">Show me how, step by step</a></div>
+    <div style="font-weight:600;font-size:14px;margin:16px 0 6px">2. Transcript file ${r.file?'<span style="color:#1A7F4B">✓ added</span>':''}</div>
+    <input type="file" id="rec-file" aria-label="Transcript file" accept=".pdf,.doc,.docx,.txt,.rtf,.odt,.vtt,.srt" style="font-size:14px;max-width:100%">
+    <div style="font-size:13px;color:var(--text2);margin-top:6px">Word, PDF or text, up to 15 MB. You can save one now and add the other later.</div>
+    <div style="font-size:12px;color:var(--text2);margin-top:14px;background:var(--surface2);padding:10px;border-radius:8px">Only you, your client, the observer and the reviewers can open these from the tracker. Record only if everyone in the session agreed.</div>
+    <div id="rec-msg" role="alert" style="font-size:14px;color:#B91C1C;min-height:20px;margin-top:8px"></div>
+    <div style="display:flex;gap:8px"><button id="rec-save" onclick="saveRec('${id}')" style="flex:1;padding:12px;border:none;border-radius:10px;background:var(--accent);color:#fff;font-size:15px;font-weight:600;cursor:pointer">Save</button><button class="switch-btn" onclick="closeMs()">Cancel</button></div>`);
+}
+async function saveRec(id){
+  const msg=t=>document.getElementById('rec-msg').textContent=t,link=document.getElementById('rec-link').value.trim(),f=document.getElementById('rec-file').files[0];
+  if(!link&&!f){msg('Paste the video link or choose the transcript file.');return;}
+  if(link&&!/^https:\/\/\S+$/.test(link)){msg('Paste the full link, starting with https://');return;}
+  if(f&&f.size>15*1024*1024){msg('The file is larger than 15 MB.');return;}
+  const fields={action:'saverecording',id,link};
+  if(f){fields.fileName=f.name;fields.mime=f.type||'application/octet-stream';fields.fileB64=await readFileB64(f);}
+  const b=document.getElementById('rec-save');b.disabled=true;b.textContent='Saving...';msg('');
+  const r=await apiPost(fields);b.disabled=false;b.textContent='Save';
+  if(!r){msg('Connection problem. Please try again.');return;}
+  if(r.status!=='ok'){msg(r.message||'Could not save. Please try again.');return;}
+  await loadAll();closeMs();
+}
+async function openRec(id){
+  const s=practiceSessions.find(x=>x.id===id);if(!s)return;
+  msModal('<div style="padding:20px;text-align:center">Loading...</div>');
+  const r=await admCall('action=getrecording&id='+encodeURIComponent(id));
+  if(!r||r.status!=='ok'){msModal(`<div style="margin-bottom:12px">Could not open the recording.</div><button class="switch-btn" onclick="closeMs()">Close</button>`);return;}
+  const big='display:block;width:100%;box-sizing:border-box;text-align:center;padding:12px;border-radius:10px;font-size:15px;font-weight:600;margin-bottom:8px;text-decoration:none;cursor:pointer;';
+  msModal(`<div style="font-weight:700;font-size:17px;margin-bottom:2px">Recording and transcript</div>
+    <div style="font-size:13px;color:var(--text2);margin-bottom:14px">${fmtDate(s.date)} · ${s.slot} · coach ${esc(nm(s.coach))} · client ${esc(nm(s.client))}</div>
+    ${/^https:\/\//.test(r.link)?`<a href="${esc(r.link)}" target="_blank" rel="noopener noreferrer" style="${big}background:var(--accent);color:#fff">Watch the video</a>`:'<div style="font-size:14px;color:var(--text2);margin-bottom:8px">No video link yet.</div>'}
+    ${r.fileId?`<button onclick="openFile('${esc(r.fileId)}')" style="${big}background:var(--purple-bg);color:var(--purple);border:none">Download the transcript</button><div style="font-size:12px;color:var(--text2);margin-bottom:8px">${esc(r.fileName)}</div>`:'<div style="font-size:14px;color:var(--text2);margin-bottom:8px">No transcript yet.</div>'}
+    <button class="switch-btn" onclick="closeMs()">Close</button>`);
+}
 </script>
 
 </body>
