@@ -182,6 +182,7 @@ select:focus,input:focus{outline:none;border-color:var(--accent);}
     <input id="login-email" name="email" type="email" autocomplete="username" placeholder="Your email" class="lg-i">
     <input id="login-code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="6-digit code from the email" class="lg-i" style="display:none">
     <div style="position:relative"><input id="login-pass" name="password" type="password" autocomplete="current-password" placeholder="Password" maxlength="100" class="lg-i" style="padding-right:64px!important"><button type="button" class="lg-eye" onclick="pwEye(this,'login-pass')">Show</button></div>
+    <input id="login-pass-2" class="lg-i" type="password" autocomplete="new-password" maxlength="100" aria-label="Type the password again" placeholder="Type the password again" style="display:none">
     <label style="display:flex;align-items:center;gap:10px;font-size:15px;font-weight:400;color:var(--text);text-transform:none;letter-spacing:normal;cursor:pointer;padding:4px 2px"><input id="login-keep" type="checkbox" checked style="width:20px;height:20px;margin:0"> Keep me signed in</label>
     <button id="login-send" type="submit" style="padding:12px;border:none;border-radius:10px;background:var(--accent);color:#fff;font-size:16px;font-weight:600;cursor:pointer">Sign in</button>
     <div id="login-msg" role="alert" style="font-size:13px;color:var(--text2);text-align:center;min-height:18px"></div>
@@ -943,7 +944,7 @@ function renderSessions(){
     const myRole=s.coach===currentMember?'coach':s.client===currentMember?'client':s.observers.includes(currentMember)?'observer':'';
     return`<div class="session-item">
       <div class="session-item-top">
-        <span class="session-item-date">${fmtDate(s.date)} · ${s.slot}</span>
+        <span class="session-item-date">${fmtDate(s.date)} · ${s.slot}${(x=>x?`<div style="font-size:12px;font-weight:400;color:var(--accent)">Your time: ${x}</div>`:'')(myTime(s.date,s.slot))}</span>
         ${myRole?`<span class="srb ${myRole==='coach'?'srb-coach':myRole==='client'?'srb-client':'srb-obs'}">${everyone?'you: ':''}${myRole}</span>`:''}
       </div>
       <div class="session-badges">
@@ -1511,13 +1512,15 @@ async function pwKey(email,pass){
   const bits=await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt:te.encode('adhd-coach-tracker|'+email.trim().toLowerCase()),iterations:310000},k,256);
   return [...new Uint8Array(bits)].map(b=>b.toString(16).padStart(2,'0')).join('');
 }
-function pwEye(b,id){const i=document.getElementById(id),s=i.type==='password';i.type=s?'text':'password';b.textContent=s?'Hide':'Show';}
+const PW_DIFF='The two passwords are not the same. Please type them again.';
+function pwSame(id){return document.getElementById(id).value===document.getElementById(id+'-2').value;}
+function pwEye(b,id){const i=document.getElementById(id),j=document.getElementById(id+'-2'),s=i.type==='password';i.type=s?'text':'password';if(j)j.type=i.type;b.textContent=s?'Hide':'Show';}
 async function pubPost(f){try{return await fetch(API,{method:'POST',body:new URLSearchParams(f)}).then(x=>x.json());}catch(e){return null;}}
 function loginMsg(t,err){const el=document.getElementById('login-msg');el.textContent=t;el.style.color=err?'#B91C1C':'var(--text2)';}
 let LOGIN_RESET=false;
 function resetLogin(){
   LOGIN_RESET=false;document.getElementById('login-code').style.display='none';document.getElementById('login-code').value='';
-  const p=document.getElementById('login-pass');p.value='';p.placeholder='Password';p.autocomplete='current-password';
+  const p=document.getElementById('login-pass');p.value='';p.placeholder='Password';p.autocomplete='current-password';const p2=document.getElementById('login-pass-2');p2.value='';p2.style.display='none';
   document.getElementById('login-sub').textContent='Sign in with your email 👇';
   document.getElementById('login-send').textContent='Sign in';document.getElementById('login-forgot').textContent='Forgot password, or no password yet?';loginMsg('');
 }
@@ -1531,7 +1534,7 @@ async function forgot(){
   if(r.status==='wait'){loginMsg('You asked for several codes. Use the latest one, or try again in an hour.',true);return;}
   if(r.status==='nomail'){loginMsg('The tracker has sent all its emails for today. Please try again tomorrow.',true);return;}
   LOGIN_RESET=true;document.getElementById('login-code').style.display='';
-  const p=document.getElementById('login-pass');p.value='';p.placeholder='Choose a new password (8 or more characters)';p.autocomplete='new-password';
+  const p=document.getElementById('login-pass');p.value='';p.placeholder='Choose a new password (8 or more characters)';p.autocomplete='new-password';const p2=document.getElementById('login-pass-2');p2.value='';p2.style.display='';
   document.getElementById('login-sub').textContent='Choose your password';
   document.getElementById('login-send').textContent='Save and sign in';document.getElementById('login-forgot').textContent='Back to sign in';
   loginMsg('If '+email+' is registered, a code is on its way. Check spam too.');document.getElementById('login-code').focus();
@@ -1542,9 +1545,10 @@ async function loginGo(ev){
   if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)){loginMsg('Please enter a valid email.',true);return;}
   if(reset&&!/^\d{6}$/.test(code)){loginMsg('The code has 6 digits.',true);return;}
   if(reset&&pass.length<8){loginMsg('The password needs at least 8 characters.',true);return;}
+  if(reset&&!pwSame('login-pass')){loginMsg(PW_DIFF,true);return;}
   if(!pass){loginMsg('Please type your password. If you don’t have one yet, press the line below.',true);return;}
   const btn=document.getElementById('login-send');btn.disabled=true;loginMsg(reset?'Saving...':'Signing you in...');
-  const k=await pwKey(email,pass),r=await pubPost(reset?{action:'resetpassword',email,code,k}:{action:'login',email,k});btn.disabled=false;
+  const k=await pwKey(email,pass),r=await pubPost(reset?{action:'resetpassword',email,code,k,tz:MY_TZ}:{action:'login',email,k,tz:MY_TZ});btn.disabled=false;
   if(!r){loginMsg('Connection problem. Please try again.',true);return;}
   if(r.status==='nopass'){await forgot();if(LOGIN_RESET)loginMsg('You don’t have a password yet. We emailed you a code: type it above and choose your password.');return;}
   if(r.status==='wait'){loginMsg('Too many tries. Please wait 15 minutes, or set a new password below.',true);return;}
@@ -1564,10 +1568,11 @@ function askPassword(r){document.getElementById('pw-email').value=r.email||'';do
 async function savePassword(ev){
   ev.preventDefault();const el=document.getElementById('pw-msg'),pass=document.getElementById('pw-new').value,email=document.getElementById('pw-email').value.trim();
   if(pass.length<8){el.textContent='The password needs at least 8 characters.';return;}
+  if(!pwSame('pw-new')){el.textContent=PW_DIFF;return;}
   const b=document.getElementById('pw-save');b.disabled=true;el.textContent='';
   const r=await apiPost({action:'setpassword',email,k:await pwKey(email,pass)});b.disabled=false;
   if(!r||r.status!=='ok'){el.textContent=(r&&r.message)||'Could not save. Please try again.';return;}
-  document.getElementById('pw-panel').style.display='none';document.getElementById('pw-new').value='';
+  document.getElementById('pw-panel').style.display='none';document.getElementById('pw-new').value=document.getElementById('pw-new-2').value='';
 }
 async function signOut(tellServer){
   if(tellServer&&TOKEN){try{await fetch(API+'?action=logout'+tok());}catch(e){}}
@@ -1579,7 +1584,7 @@ async function startApp(){
   const t=TOKEN,quick=!!(ME0&&ME0.name);
   if(quick)enter(ME0); // open at once, and check the sign-in in the background
   let r=null;
-  for(let i=0;i<3&&!r;i++){if(i)await new Promise(x=>setTimeout(x,1500));try{r=await fetch(API+'?action=whoami'+tok()).then(x=>x.json());}catch(e){}}
+  for(let i=0;i<3&&!r;i++){if(i)await new Promise(x=>setTimeout(x,1500));try{r=await fetch(API+'?action=whoami&tz='+encodeURIComponent(MY_TZ)+tok()).then(x=>x.json());}catch(e){}}
   if(TOKEN!==t)return; // signed out or in again meanwhile
   if(r&&r.status==='unauthorized'){signOut();loginMsg('Please sign in again.');return;}
   if(r&&r.status==='ok'){
@@ -1596,6 +1601,7 @@ document.addEventListener('DOMContentLoaded',startApp);
     <div style="font-size:14px;color:var(--text2)">From now on you sign in with your email and a password. No more codes.</div>
     <input id="pw-email" type="email" autocomplete="username" readonly aria-label="Your email" class="lg-i" style="opacity:.7">
     <div style="position:relative"><input id="pw-new" type="password" autocomplete="new-password" maxlength="100" placeholder="8 or more characters" class="lg-i" style="padding-right:64px!important"><button type="button" class="lg-eye" onclick="pwEye(this,'pw-new')">Show</button></div>
+    <input id="pw-new-2" class="lg-i" type="password" autocomplete="new-password" maxlength="100" aria-label="Type the password again" placeholder="Type the password again">
     <div id="pw-msg" role="alert" style="font-size:13px;color:#B91C1C;min-height:18px"></div>
     <button id="pw-save" type="submit" style="padding:12px;border:none;border-radius:10px;background:var(--accent);color:#fff;font-size:16px;font-weight:600;cursor:pointer">Save password</button>
     <button type="button" onclick="document.getElementById('pw-panel').style.display='none'" style="background:none;border:none;color:var(--text2);font-size:14px;padding:6px;cursor:pointer">Later</button>
@@ -1781,6 +1787,7 @@ function rebuildMemberDropdowns(){
       <button class="switch-btn" onclick="closeAvail()">Close</button>
     </div>
     <div id="avail-intro" style="font-size:13px;color:var(--text2);margin-bottom:12px">Tick every time you can practise each week. Every Thursday evening the tracker plans next week’s sessions from this and emails you. The more you tick, the faster you finish.</div>
+    <div id="avail-city-w" style="display:none;margin-bottom:14px"><label class="su-l" for="avail-city">Your city and country</label><input id="avail-city" class="su-i" maxlength="60" placeholder="Example: Abu Dhabi, UAE"></div>
     <div id="avail-grid"></div>
     <button onclick="saveAvail()" id="avail-save" style="margin-top:14px;width:100%;padding:12px;border:none;border-radius:10px;background:var(--accent);color:#fff;font-size:15px;font-weight:600;cursor:pointer">Save</button>
     <div id="avail-msg" style="font-size:13px;text-align:center;margin-top:8px;min-height:18px"></div>
@@ -1790,6 +1797,24 @@ function rebuildMemberDropdowns(){
 .av-t td:first-child,.av-t th:first-child{text-align:left;font-weight:600}.av-t input{width:20px;height:20px;cursor:pointer}</style>
 <script>
 const AV_DAYS=[['Sat','Saturday'],['Sun','Sunday'],['Mon','Monday'],['Tue','Tuesday'],['Wed','Wednesday'],['Thu','Thursday'],['Fri','Friday']];
+const MY_TZ=(()=>{try{return Intl.DateTimeFormat().resolvedOptions().timeZone||'';}catch(e){return '';}})();
+const MY_PLACE=MY_TZ.split('/').pop().replace(/_/g,' ');
+// An Abu Dhabi slot on a given day, in this person's own time. '' when it is the same time.
+function myTime(ymd,slot){
+  const h=parseInt(slot),d=String(ymd).split('T')[0].split('-').map(Number);if(!MY_TZ||!h||d.length<3)return '';
+  try{
+    const a=new Date(Date.UTC(d[0],d[1]-1,d[2],h+12-4)),b=new Date(+a+3600e3),f=(x,z,o)=>new Intl.DateTimeFormat('en-US',{timeZone:z,...o}).format(x);
+    const full={day:'numeric',hour:'numeric',minute:'2-digit'};if(f(a,MY_TZ,full)===f(a,'Asia/Dubai',full))return '';
+    const t=x=>f(x,MY_TZ,{hour:'numeric',minute:'2-digit'}).replace(/\u202f/g,' ').replace(':00',''),A=t(a),B=t(b),wd=f(a,MY_TZ,{weekday:'short'});
+    return (A.slice(-2)===B.slice(-2)?A.slice(0,-3):A)+'–'+B+(wd===f(a,'Asia/Dubai',{weekday:'short'})?'':' ('+wd+')');
+  }catch(e){return '';}
+}
+function slotHead(){ // column titles: Abu Dhabi time, and the person's own time under it when different
+  const sun=(()=>{const x=new Date(Date.now()+4*3600e3);x.setUTCDate(x.getUTCDate()+((7-x.getUTCDay())%7||7));return x.toISOString().slice(0,10);})();
+  const mine=AV_SLOTS.map(x=>myTime(sun,x)),far=mine.some(Boolean);
+  return `<tr><th>${far?'Abu Dhabi':''}</th>`+AV_SLOTS.map(x=>`<th>${x.replace(':00','').replace(':00','')}</th>`).join('')+'</tr>'+
+    (far?`<tr style="color:var(--accent)"><th>Your time<div style="font-size:12px;font-weight:400">${esc(MY_PLACE)}</div></th>`+mine.map(x=>`<th>${x.replace(/ \((\w+)\)$/,(m,w)=>`<div style="font-size:11px;font-weight:400">${w==='Mon'?'next day':'day before'}</div>`)}</th>`).join('')+'</tr>':'');
+}
 const AV_SLOTS=['5:00–6:00 PM','6:00–7:00 PM','7:00–8:00 PM','8:00–9:00 PM'];
 // The week the next schedule will cover (Dubai time). It closes Thursday 8 PM, when the planner runs.
 function avWeek(now){
@@ -1817,16 +1842,20 @@ async function openAvail(who){
   const av=r.availability||{},wk=avWeek();
   document.getElementById('avail-intro').textContent=r.paused?'You’re paused, so you won’t be scheduled. To come back, open Profile and choose to practise or help.':(r&&r.practiceDone)
     ?'You’ve finished your practice sessions. Tick times only if you’d like to help new coaches. Leave it empty and you won’t be scheduled.'
-    :`Next schedule: ${wk.from} to ${wk.to}. Tick every time you can practise and press Save by ${wk.by} (Abu Dhabi time). Your ticks stay for the weeks after, so update them if a week is different. The more you tick, the faster you finish.`;
-  document.getElementById('avail-grid').innerHTML='<table class="av-t"><tr><th></th>'+AV_SLOTS.map(x=>`<th>${x.replace(':00','').replace(':00','')}</th>`).join('')+'</tr>'+
+    :`Next schedule: ${wk.from} to ${wk.to}. Tick every time you can practise and press Save by ${wk.by} (Abu Dhabi time). The days are Abu Dhabi days. Your ticks stay for the weeks after, so update them if a week is different. The more you tick, the faster you finish.`;
+  document.getElementById('avail-grid').innerHTML='<table class="av-t">'+slotHead()+
     AV_DAYS.map(([k,l],i)=>`<tr><td>${l}<div style="font-size:12px;font-weight:400;color:var(--text2)">${wk.dates[i]}</div></td>`+AV_SLOTS.map(sl=>`<td><input type="checkbox" class="av-c" data-d="${k}" data-s="${sl}" ${(av[k]||[]).includes(sl)?'checked':''}></td>`).join('')+'</tr>').join('')+'</table>';
+  const cw=document.getElementById('avail-city-w');cw.style.display=!AV_FOR&&!r.city?'':'none';document.getElementById('avail-city').value='';
   avMsg(r?'':'Could not load. Try again.',!r);
 }
 async function saveAvail(){
   const av={};document.querySelectorAll('.av-c:checked').forEach(c=>{(av[c.dataset.d]=av[c.dataset.d]||[]).push(c.dataset.s);});
+  const ci=document.getElementById('avail-city'),ask=document.getElementById('avail-city-w').style.display!=='none',city=ci.value.trim();
+  if(ask&&city.length<2){avMsg('Please enter your city and country, then press Save.',true);ci.focus();return;}
   const btn=document.getElementById('avail-save');btn.disabled=true;
-  const r=await admCall('action=setavailability&availability='+encodeURIComponent(JSON.stringify(av))+(AV_FOR?'&name='+encodeURIComponent(AV_FOR):''));btn.disabled=false;
+  const r=await admCall('action=setavailability&availability='+encodeURIComponent(JSON.stringify(av))+(AV_FOR?'&name='+encodeURIComponent(AV_FOR):'&tz='+encodeURIComponent(MY_TZ)+(ask?'&city='+encodeURIComponent(city):'')));btn.disabled=false;
   if(!r||r.status!=='ok'){avMsg('Could not save. Try again.',true);return;}
+  document.getElementById('avail-city-w').style.display='none';
   const n=Object.values(av).reduce((a,b)=>a+b.length,0);
   if(AV_FOR)adminLoad();
   avMsg(n?`Saved: ${n} time${n>1?'s':''} a week.`:'Saved. You have no times ticked, so you won’t be scheduled.');
@@ -1992,15 +2021,17 @@ async function asReopen(){const a=AS;const r=await admCall('action=reopenassessm
       <label class="su-l" for="su-name">Full name</label><input id="su-name" class="su-i" autocomplete="name" maxlength="60" placeholder="First and last name">
       <label class="su-l" for="su-email">Email</label><input id="su-email" class="su-i" type="email" autocomplete="email" maxlength="120" placeholder="You will sign in with this email">
       <label class="su-l" for="su-pass">Choose a password</label><div style="position:relative"><input id="su-pass" class="su-i" type="password" autocomplete="new-password" maxlength="100" placeholder="8 or more characters" style="padding-right:64px!important"><button type="button" class="lg-eye" onclick="pwEye(this,'su-pass')">Show</button></div>
+      <label class="su-l" for="su-pass-2">Type the password again</label><input id="su-pass-2" class="su-i" type="password" autocomplete="new-password" maxlength="100" placeholder="The same password">
       <label class="su-l" for="su-phone">WhatsApp number</label><input id="su-phone" class="su-i" type="tel" inputmode="tel" autocomplete="tel" maxlength="25" placeholder="+971 50 123 4567">
       <div style="font-size:12px;color:var(--text2);margin-top:4px">With the country code. Only the admin can see it.</div>
+      <label class="su-l" for="su-city">City and country</label><input id="su-city" class="su-i" maxlength="60" placeholder="Example: Abu Dhabi, UAE">
       <label class="su-l" for="su-group">Your group or cohort <span style="font-weight:400;color:var(--text2)">(optional)</span></label><input id="su-group" class="su-i" maxlength="40" placeholder="Example: Cohort 401">
       <input id="su-web" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px">
       <div class="su-l">What would you like to do?</div>
       <label class="su-o"><input type="radio" name="su-goal" value="practice"><span><b>Do my 9 practice sessions</b><br>3 as coach, 3 as client, 3 as observer</span></label>
       <label class="su-o"><input type="radio" name="su-goal" value="help"><span><b>Help other coaches</b><br>I finished my practice and can join as coach, client or observer</span></label>
       <div class="su-l">When are you usually free?</div>
-      <div style="font-size:13px;color:var(--text2);margin-bottom:6px">Abu Dhabi time. The more times you tick, the easier it is to match you and the faster you finish. You can change this any week.</div>
+      <div style="font-size:13px;color:var(--text2);margin-bottom:6px">Days and times are in Abu Dhabi time. If you live elsewhere, your own time shows under it. The more times you tick, the easier it is to match you and the faster you finish. You can change this any week.</div>
       <div id="su-grid"></div>
       <button id="su-send" onclick="sendSignup()" style="margin-top:16px;width:100%;padding:14px;border:none;border-radius:10px;background:var(--accent);color:#fff;font-size:16px;font-weight:600;cursor:pointer">Sign up</button>
       <div id="su-msg" role="alert" style="font-size:14px;text-align:center;margin-top:10px;min-height:20px;color:#B91C1C"></div>
@@ -2016,7 +2047,7 @@ async function asReopen(){const a=AS;const r=await admCall('action=reopenassessm
 <script>
 function openSignup(){
   const g=document.getElementById('su-grid');
-  if(!g.innerHTML)g.innerHTML='<table class="av-t"><tr><th></th>'+AV_SLOTS.map(x=>`<th>${x.replace(':00','').replace(':00','')}</th>`).join('')+'</tr>'+
+  if(!g.innerHTML)g.innerHTML='<table class="av-t">'+slotHead()+
     AV_DAYS.map(([k,l])=>`<tr><td>${l}</td>`+AV_SLOTS.map(sl=>`<td><input type="checkbox" class="su-c" aria-label="${l} ${sl}" data-d="${k}" data-s="${sl}"></td>`).join('')+'</tr>').join('')+'</table>';
   document.getElementById('su-form').style.display='';document.getElementById('su-done').style.display='none';
   document.getElementById('signup-panel').style.display='block';
@@ -2030,16 +2061,18 @@ async function sendSignup(){
   if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v('su-email'))){msg('Please enter a valid email.');return;}
   const pass=document.getElementById('su-pass').value;
   if(pass.length<8){msg('The password needs at least 8 characters.');return;}
+  if(!pwSame('su-pass')){msg(PW_DIFF);return;}
   if(v('su-phone').replace(/\D/g,'').length<8){msg('Please enter your WhatsApp number with the country code.');return;}
+  if(v('su-city').length<2){msg('Please enter your city and country.');return;}
   if(!goal){msg('Please choose what you would like to do.');return;}
   if(!Object.keys(av).length){msg('Please tick at least one time.');return;}
   const b=document.getElementById('su-send');b.disabled=true;b.textContent='Sending...';msg('');
   let r=null;
-  try{r=await fetch(API,{method:'POST',body:new URLSearchParams({action:'signup',k:await pwKey(v('su-email'),pass),name:v('su-name'),email:v('su-email'),phone:v('su-phone'),group:v('su-group'),goal,website:v('su-web'),availability:JSON.stringify(av)})}).then(x=>x.json());}catch(e){}
+  try{r=await fetch(API,{method:'POST',body:new URLSearchParams({action:'signup',k:await pwKey(v('su-email'),pass),name:v('su-name'),email:v('su-email'),phone:v('su-phone'),city:v('su-city'),tz:MY_TZ,group:v('su-group'),goal,website:v('su-web'),availability:JSON.stringify(av)})}).then(x=>x.json());}catch(e){}
   b.disabled=false;b.textContent='Sign up';
   if(!r){msg('Connection problem. Please try again.');return;}
   if(r.status==='exists'){msg('This email is already registered. Press Sign in instead at the top.');return;}
-  if(r.status==='ok'&&r.token){document.getElementById('su-pass').value='';closeSignup();enter(r);return;}
+  if(r.status==='ok'&&r.token){document.getElementById('su-pass').value=document.getElementById('su-pass-2').value='';closeSignup();enter(r);return;}
   if(r.status!=='pending'){msg(r.message||'Could not send. Please try again.');return;}
   document.getElementById('su-done-mail').textContent=v('su-email');
   document.getElementById('su-form').style.display='none';document.getElementById('su-done').style.display='';document.getElementById('signup-panel').scrollTop=0;
@@ -2186,12 +2219,14 @@ function renderProfile(){
       <form onsubmit="changePass(event)" style="margin-top:10px;display:flex;flex-direction:column;gap:10px"><input type="email" autocomplete="username" value="${esc(p.email)}" style="display:none">
         <input id="cp-old" class="lg-i" type="password" autocomplete="current-password" aria-label="Current password" placeholder="Current password">
         <div style="position:relative"><input id="cp-new" class="lg-i" type="password" autocomplete="new-password" aria-label="New password" placeholder="New password, 8 or more characters" style="padding-right:64px!important"><button type="button" class="lg-eye" onclick="pwEye(this,'cp-new')">Show</button></div>
+        <input id="cp-new-2" class="lg-i" type="password" autocomplete="new-password" maxlength="100" aria-label="Type the password again" placeholder="Type the password again">
         <div id="cp-msg" role="alert" style="font-size:13px;min-height:18px"></div><button id="cp-go" class="switch-btn" type="submit" style="padding:10px">Change password</button></form></details>
     <button class="switch-btn" style="width:100%;padding:12px;margin-top:12px;color:#B91C1C" onclick="closeProfile();signOut(true)">Sign out</button>`;
   profHint();
 }
 function prMsg(t,ok){const e=document.getElementById('pr-msg');e.textContent=t;e.style.color=ok?'#1A7F4B':'#B91C1C';}
 async function saveProfile(){
+  if(document.getElementById('pr-city').value.trim().length<2){prMsg('Please enter your city and country.');document.getElementById('pr-city').focus();return;}
   const v=id=>document.getElementById(id).value.trim(),b=document.getElementById('pr-save');b.disabled=true;prMsg('');
   const r=await apiPost({action:'saveprofile',name:v('pr-name'),phone:v('pr-phone'),city:v('pr-city'),state:profState()});b.disabled=false;
   if(!r){prMsg('Connection problem. Please try again.');return;}
@@ -2202,10 +2237,10 @@ async function saveProfile(){
 async function changePass(ev){
   ev.preventDefault();const m=(t,ok)=>{const e=document.getElementById('cp-msg');e.textContent=t;e.style.color=ok?'#1A7F4B':'#B91C1C';},o=document.getElementById('cp-old').value,n=document.getElementById('cp-new').value;
   if(n.length<8){m('The new password needs at least 8 characters.');return;}
-  const b=document.getElementById('cp-go');b.disabled=true;m('');
+  if(!pwSame('cp-new')){m(PW_DIFF);return;}const b=document.getElementById('cp-go');b.disabled=true;m('');
   const r=await apiPost({action:'changepassword',old:await pwKey(PROF.email,o),k:await pwKey(PROF.email,n)});b.disabled=false;
   if(!r||r.status!=='ok'){m((r&&r.message)||'Could not change it. Please try again.');return;}
-  document.getElementById('cp-old').value='';document.getElementById('cp-new').value='';m('Your password is changed.',true);
+  document.getElementById('cp-old').value='';document.getElementById('cp-new').value=document.getElementById('cp-new-2').value='';m('Your password is changed.',true);
 }
 // ─── ADMIN: add many coaches ───
 let BULK=[];
